@@ -1,0 +1,213 @@
+package creator
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"karta/internal/notes"
+)
+
+func writeFile(t *testing.T, root, rel, content string) {
+	t.Helper()
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", rel, err)
+	}
+	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", rel, err)
+	}
+}
+
+func TestLoadConfig(t *testing.T) {
+	t.Run("defaults_when_missing", func(t *testing.T) {
+		cfg, err := LoadConfig(t.TempDir())
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		if _, ok := cfg.Types["note"]; !ok {
+			t.Errorf("expected default 'note' type")
+		}
+		if daily, ok := cfg.Types["daily"]; !ok || !daily.InheritLast {
+			t.Errorf("expected default 'daily' type with inherit_last=true, got %+v", daily)
+		}
+	})
+
+	t.Run("loads_valid_config", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".karta/config.yaml", `
+types:
+  snippet:
+    dir: snippets
+    filename: "{{.Slug}}.md"
+    tags: [snippet]
+`)
+		cfg, err := LoadConfig(root)
+		if err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+		sn, ok := cfg.Types["snippet"]
+		if !ok || sn.Dir != "snippets" || sn.Filename != "{{.Slug}}.md" {
+			t.Errorf("unexpected snippet config: %+v", sn)
+		}
+	})
+
+	t.Run("error_on_invalid_yaml", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".karta/config.yaml", "types: [broken")
+		if _, err := LoadConfig(root); err == nil {
+			t.Fatalf("expected error on invalid YAML, got nil")
+		}
+	})
+}
+
+func TestCreate(t *testing.T) {
+	day := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+
+	t.Run("default_template_and_extra_tags", func(t *testing.T) {
+		root := t.TempDir()
+		cfg, _ := LoadConfig(root)
+
+		res, err := Create(root, cfg, CreateOptions{
+			Type:  "note",
+			Title: "Arquitectura Karta!",
+			Date:  day,
+			Tags:  []string{"go", "note"},
+		})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		if !res.Created || res.Path != "notes/2026-12-23-arquitectura-karta.md" || res.Slug != "2026-12-23-arquitectura-karta" {
+			t.Fatalf("unexpected CreateResult: %+v", res)
+		}
+
+		raw, err := os.ReadFile(res.FullPath)
+		if err != nil {
+			t.Fatalf("ReadFile: %v", err)
+		}
+		parsed, err := notes.Parse(res.Path, raw)
+		if err != nil {
+			t.Fatalf("Parse created note: %v", err)
+		}
+		if parsed.Title != "Arquitectura Karta!" || parsed.Date != "2026-12-23" {
+			t.Errorf("parsed metadata = (%q, %q)", parsed.Title, parsed.Date)
+		}
+		if !slices.Equal(parsed.Tags, []string{"note", "go"}) {
+			t.Errorf("Tags = %v, want [note go]", parsed.Tags)
+		}
+	})
+
+	t.Run("custom_template", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, ".karta/config.yaml", `
+types:
+  snippet:
+    dir: snippets
+    filename: "{{.Slug}}.md"
+    template: templates/snippet.md
+    tags: [snippet]
+`)
+		writeFile(t, root, ".karta/templates/snippet.md", "# {{.Title}}\n\n```go\n// TODO\n```\n")
+
+		cfg, err := LoadConfig(root)
+		if err != nil {
+			t.Fatalf("LoadConfig: %v", err)
+		}
+		res, err := Create(root, cfg, CreateOptions{Type: "snippet", Title: "HTTP Client", Date: day})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		raw, _ := os.ReadFile(res.FullPath)
+		if !strings.Contains(string(raw), "# HTTP Client") || !strings.Contains(string(raw), "```go") {
+			t.Errorf("unexpected rendered template:\n%s", string(raw))
+		}
+	})
+
+	t.Run("inherit_last_copies_previous_body_and_updates_frontmatter", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, "daily/2026-12-20.md", "---\ntitle: \"2026-12-20\"\ndate: \"2026-12-20\"\ntags: [daily]\n---\n\n## Pendientes\n- [ ] Viejo\n")
+		writeFile(t, root, "daily/2026-12-22.md", "---\ntitle: \"2026-12-22\"\ndate: \"2026-12-22\"\ntags: [daily]\n---\n\n## Pendientes\n- [ ] Revisar PR\n- [x] Hecho\n")
+
+		cfg, _ := LoadConfig(root)
+		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		if !res.Created || res.Path != "daily/2026-12-23.md" {
+			t.Fatalf("unexpected CreateResult: %+v", res)
+		}
+
+		raw, _ := os.ReadFile(res.FullPath)
+		parsed, err := notes.Parse(res.Path, raw)
+		if err != nil {
+			t.Fatalf("Parse inherited note: %v", err)
+		}
+		if parsed.Date != "2026-12-23" || parsed.Title != "2026-12-23" {
+			t.Errorf("frontmatter not updated: title=%q date=%q", parsed.Title, parsed.Date)
+		}
+		if !strings.Contains(parsed.Body, "- [ ] Revisar PR") || !strings.Contains(parsed.Body, "- [x] Hecho") {
+			t.Errorf("Body did not inherit last note intact:\n%s", parsed.Body)
+		}
+	})
+
+	t.Run("inherit_last_from_plain_note_without_frontmatter", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, "daily/2026-12-22.md", "## Notas\n- Apunte suelto\n")
+
+		cfg, _ := LoadConfig(root)
+		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		raw, _ := os.ReadFile(res.FullPath)
+		parsed, err := notes.Parse(res.Path, raw)
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		if !strings.Contains(parsed.Body, "- Apunte suelto") {
+			t.Errorf("Body missing inherited plain content:\n%s", parsed.Body)
+		}
+	})
+
+	t.Run("inherit_last_empty_dir_falls_back_to_template", func(t *testing.T) {
+		root := t.TempDir()
+		cfg, _ := LoadConfig(root)
+		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		raw, _ := os.ReadFile(res.FullPath)
+		if !strings.Contains(string(raw), "# 2026-12-23") {
+			t.Errorf("expected default heading in empty-dir fallback, got:\n%s", string(raw))
+		}
+	})
+
+	t.Run("does_not_overwrite_existing_note", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, "daily/2026-12-23.md", "Contenido ya existente")
+
+		cfg, _ := LoadConfig(root)
+		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
+		if err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		if res.Created {
+			t.Errorf("expected Created=false for existing file")
+		}
+		raw, _ := os.ReadFile(res.FullPath)
+		if string(raw) != "Contenido ya existente" {
+			t.Errorf("existing file was overwritten: %q", string(raw))
+		}
+	})
+
+	t.Run("unknown_type_returns_error", func(t *testing.T) {
+		root := t.TempDir()
+		cfg, _ := LoadConfig(root)
+		if _, err := Create(root, cfg, CreateOptions{Type: "unknown"}); err == nil {
+			t.Fatalf("expected error for unknown type, got nil")
+		}
+	})
+}
