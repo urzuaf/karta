@@ -1,28 +1,28 @@
 package notes
 
 type Note struct {
-	Path           string
-	Slug           string
-	Title          string
-	Date           string
-	Tags           []string
-	RawFrontmatter string
-	Body           string
-	Entities       []string
-	Links          []string
-	Tasks          []Task
-	CodeBlocks     []CodeBlock
+	Path           string      `json:"path"`
+	Slug           string      `json:"slug"`
+	Title          string      `json:"title"`
+	Date           string      `json:"date,omitempty"`
+	Tags           []string    `json:"tags,omitempty"`
+	RawFrontmatter string      `json:"-"`
+	Body           string      `json:"-"`
+	Entities       []string    `json:"entities,omitempty"`
+	Links          []string    `json:"links,omitempty"`
+	Tasks          []Task      `json:"tasks,omitempty"`
+	CodeBlocks     []CodeBlock `json:"code_blocks,omitempty"`
 }
 
 type Task struct {
-	Text string
-	Done bool
-	Line int
+	Text string `json:"text"`
+	Done bool   `json:"done"`
+	Line int    `json:"line"`
 }
 
 type CodeBlock struct {
-	Language string
-	Content  string
+	Language string `json:"language"`
+	Content  string `json:"content"`
 }
 
 type Frontmatter struct {

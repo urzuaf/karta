@@ -1,0 +1,276 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"karta/internal/creator"
+	"karta/internal/index"
+	"karta/internal/notes"
+)
+
+const usageText = `karta - plain Markdown note engine
+
+Usage:
+  karta <command> [flags] [args]
+
+Commands:
+  list       List notes (filter with --tag, --entity)
+  backlinks  List notes linking to a target note
+  tasks      List pending tasks (- [ ])
+  snippets   List code blocks (filter with --lang)
+  tags       List all unique tags
+  entities   List all unique @entities
+  new        Create a new note (--type, --tag)
+  daily      Create or open today's daily note
+
+Common flags:
+  --dir <path>  Notebook directory (default: $KARTA_DIR or ".")
+  --json        Output structured JSON
+`
+
+func run(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		fmt.Fprint(stdout, usageText)
+		return nil
+	}
+
+	switch args[0] {
+	case "list":
+		return cmdList(args[1:], stdout, stderr)
+	case "backlinks":
+		return cmdBacklinks(args[1:], stdout, stderr)
+	case "tasks":
+		return cmdTasks(args[1:], stdout, stderr)
+	case "snippets":
+		return cmdSnippets(args[1:], stdout, stderr)
+	case "tags":
+		return cmdCatalog(args[1:], stdout, stderr, "tags")
+	case "entities":
+		return cmdCatalog(args[1:], stdout, stderr, "entities")
+	case "new":
+		return cmdNew(args[1:], stdout, stderr, "")
+	case "daily":
+		return cmdNew(args[1:], stdout, stderr, "daily")
+	default:
+		return fmt.Errorf("unknown command %q (run 'karta help')", args[0])
+	}
+}
+
+func cmdList(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("list", stderr)
+	tagFlag := fs.String("tag", "", "comma-separated tags")
+	entityFlag := fs.String("entity", "", "filter by @entity")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	idx, err := loadIndex(*dir, stderr)
+	if err != nil {
+		return err
+	}
+
+	result := idx.ByTags(splitCSV(*tagFlag)...)
+	if *entityFlag != "" {
+		target := strings.TrimPrefix(*entityFlag, "@")
+		var filtered []notes.Note
+		for _, n := range result {
+			for _, e := range n.Entities {
+				if strings.EqualFold(e, target) {
+					filtered = append(filtered, n)
+					break
+				}
+			}
+		}
+		result = filtered
+	}
+
+	if *asJSON {
+		return writeJSON(stdout, nonNil(result))
+	}
+	for _, n := range result {
+		fmt.Fprintf(stdout, "%s\t%s\n", n.Path, n.Title)
+	}
+	return nil
+}
+
+func cmdBacklinks(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("backlinks", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() < 1 {
+		return errors.New("usage: karta backlinks [flags] <target>")
+	}
+
+	idx, err := loadIndex(*dir, stderr)
+	if err != nil {
+		return err
+	}
+	result := idx.Backlinks(fs.Arg(0))
+	if *asJSON {
+		return writeJSON(stdout, nonNil(result))
+	}
+	for _, n := range result {
+		fmt.Fprintf(stdout, "%s\t%s\n", n.Path, n.Title)
+	}
+	return nil
+}
+
+func cmdTasks(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("tasks", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	idx, err := loadIndex(*dir, stderr)
+	if err != nil {
+		return err
+	}
+	tasks := idx.PendingTasks()
+	if *asJSON {
+		return writeJSON(stdout, nonNil(tasks))
+	}
+	for _, t := range tasks {
+		fmt.Fprintf(stdout, "%s:%d\t%s\n", t.NotePath, t.Line, t.Text)
+	}
+	return nil
+}
+
+func cmdSnippets(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("snippets", stderr)
+	lang := fs.String("lang", "", "filter by language")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	idx, err := loadIndex(*dir, stderr)
+	if err != nil {
+		return err
+	}
+	snippets := idx.Snippets(*lang)
+	if *asJSON {
+		return writeJSON(stdout, nonNil(snippets))
+	}
+	for _, s := range snippets {
+		fmt.Fprintf(stdout, "%s [%s]\t%s\n", s.NotePath, s.Language, s.NoteTitle)
+	}
+	return nil
+}
+
+func cmdCatalog(args []string, stdout, stderr io.Writer, kind string) error {
+	fs, dir, asJSON := newFlagSet(kind, stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	idx, err := loadIndex(*dir, stderr)
+	if err != nil {
+		return err
+	}
+
+	var items []string
+	if kind == "tags" {
+		items = idx.Tags()
+	} else {
+		items = idx.Entities()
+	}
+	if *asJSON {
+		return writeJSON(stdout, nonNil(items))
+	}
+	for _, item := range items {
+		fmt.Fprintln(stdout, item)
+	}
+	return nil
+}
+
+func cmdNew(args []string, stdout, stderr io.Writer, forcedType string) error {
+	name := "new"
+	if forcedType != "" {
+		name = forcedType
+	}
+	fs, dir, asJSON := newFlagSet(name, stderr)
+	typeFlag := fs.String("type", "note", "note type from config")
+	tagFlag := fs.String("tag", "", "extra comma-separated tags")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	noteType := *typeFlag
+	if forcedType != "" {
+		noteType = forcedType
+	}
+
+	cfg, err := creator.LoadConfig(*dir)
+	if err != nil {
+		return err
+	}
+	res, err := creator.Create(*dir, cfg, creator.CreateOptions{
+		Type:  noteType,
+		Title: strings.Join(fs.Args(), " "),
+		Tags:  splitCSV(*tagFlag),
+	})
+	if err != nil {
+		return err
+	}
+
+	if *asJSON {
+		return writeJSON(stdout, res)
+	}
+	fmt.Fprintln(stdout, res.FullPath)
+	return nil
+}
+
+func newFlagSet(name string, stderr io.Writer) (*flag.FlagSet, *string, *bool) {
+	defaultDir := os.Getenv("KARTA_DIR")
+	if defaultDir == "" {
+		defaultDir = "."
+	}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dir := fs.String("dir", defaultDir, "notebook directory")
+	asJSON := fs.Bool("json", false, "output JSON")
+	return fs, dir, asJSON
+}
+
+func loadIndex(dir string, stderr io.Writer) (*index.Index, error) {
+	idx, err := index.Build(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range idx.Warnings {
+		fmt.Fprintf(stderr, "warning: %s: %v\n", w.Path, w.Err)
+	}
+	return idx, nil
+}
+
+func writeJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
+func splitCSV(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
