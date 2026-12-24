@@ -37,6 +37,7 @@ func Parse(origin string, content []byte) (Note, error) {
 		Tags:           fm.Tags,
 		RawFrontmatter: rawFM,
 		Body:           strings.Join(lines[bodyStart:], "\n"),
+		BodyStartLine:  bodyStart,
 	}
 
 	firstTitle := extractBody(lines, bodyStart, &note)

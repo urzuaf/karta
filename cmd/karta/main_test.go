@@ -107,6 +107,24 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 	})
 
+	t.Run("search_json_and_missing_query_error", func(t *testing.T) {
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"search", "--dir", dir, "--json", "Nota", "Inicial"}, &out, &errBuf); err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		var matches []index.SearchMatch
+		if err := json.Unmarshal(out.Bytes(), &matches); err != nil {
+			t.Fatalf("unmarshal search: %v", err)
+		}
+		if len(matches) == 0 {
+			t.Errorf("expected at least 1 search match, got 0")
+		}
+
+		if err := run([]string{"search", "--dir", dir}, &out, &errBuf); err == nil {
+			t.Errorf("expected error when query is missing")
+		}
+	})
+
 	t.Run("unknown_command_returns_error", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		if err := run([]string{"nope"}, &out, &errBuf); err == nil {

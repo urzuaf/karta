@@ -8,6 +8,7 @@ type Note struct {
 	Tags           []string    `json:"tags,omitempty"`
 	RawFrontmatter string      `json:"-"`
 	Body           string      `json:"-"`
+	BodyStartLine  int         `json:"-"`
 	Entities       []string    `json:"entities,omitempty"`
 	Links          []string    `json:"links,omitempty"`
 	Tasks          []Task      `json:"tasks,omitempty"`

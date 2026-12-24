@@ -145,4 +145,34 @@ func TestQueries(t *testing.T) {
 			t.Errorf("PendingTasks() = %d tasks, want 4", len(gotAll))
 		}
 	})
+
+	t.Run("search_by_path_title_and_body_with_real_line_numbers", func(t *testing.T) {
+		if got := idx.Search("   "); len(got) != 0 {
+			t.Errorf("Search(blank) = %+v, want empty", got)
+		}
+
+		// Match by title + path (case-insensitive)
+		gotArch := idx.Search("arquitectura")
+		wantArch := []SearchMatch{
+			{NotePath: "notes/arch.md", NoteTitle: "Arquitectura", Line: 0, Text: "Arquitectura"},
+		}
+		if !slices.Equal(gotArch, wantArch) {
+			t.Errorf("Search(arquitectura) = %+v, want %+v", gotArch, wantArch)
+		}
+
+		// Match by filename/path only
+		gotPath := idx.Search("snippets/sql")
+		if len(gotPath) != 1 || gotPath[0].Line != 0 || gotPath[0].NotePath != "snippets/sql.md" {
+			t.Errorf("Search(snippets/sql) = %+v", gotPath)
+		}
+
+		// Match in body with real 1-based line number (frontmatter is lines 1..4, blank line 5, body starts at 6)
+		gotBody := idx.Search("DOCUMENTAR adr")
+		wantBody := []SearchMatch{
+			{NotePath: "notes/arch.md", NoteTitle: "Arquitectura", Line: 7, Text: "- [ ] Documentar ADR"},
+		}
+		if !slices.Equal(gotBody, wantBody) {
+			t.Errorf("Search(DOCUMENTAR adr) = %+v, want %+v", gotBody, wantBody)
+		}
+	})
 }

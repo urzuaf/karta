@@ -21,6 +21,7 @@ Usage:
 
 Commands:
   list       List notes (filter with --tag, --entity)
+  search     Search notes by name, title, and content
   backlinks  List notes linking to a target note
   tasks      List pending tasks (- [ ], use --all for full history)
   snippets   List code blocks (filter with --lang)
@@ -43,6 +44,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "list":
 		return cmdList(args[1:], stdout, stderr)
+	case "search":
+		return cmdSearch(args[1:], stdout, stderr)
 	case "backlinks":
 		return cmdBacklinks(args[1:], stdout, stderr)
 	case "tasks":
@@ -95,6 +98,34 @@ func cmdList(args []string, stdout, stderr io.Writer) error {
 	}
 	for _, n := range result {
 		fmt.Fprintf(stdout, "%s\t%s\n", n.Path, n.Title)
+	}
+	return nil
+}
+
+func cmdSearch(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("search", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
+	if query == "" {
+		return errors.New("usage: karta search [flags] <query>")
+	}
+
+	idx, err := loadIndex(*dir, stderr)
+	if err != nil {
+		return err
+	}
+	matches := idx.Search(query)
+	if *asJSON {
+		return writeJSON(stdout, nonNil(matches))
+	}
+	for _, m := range matches {
+		if m.Line > 0 {
+			fmt.Fprintf(stdout, "%s:%d\t%s\n", m.NotePath, m.Line, m.Text)
+		} else {
+			fmt.Fprintf(stdout, "%s\t%s\n", m.NotePath, m.Text)
+		}
 	}
 	return nil
 }

@@ -23,6 +23,13 @@ type SnippetItem struct {
 	Content   string `json:"content"`
 }
 
+type SearchMatch struct {
+	NotePath  string `json:"note_path"`
+	NoteTitle string `json:"note_title"`
+	Line      int    `json:"line"`
+	Text      string `json:"text"`
+}
+
 // ByTags returns notes containing all given tags (case-insensitive).
 func (idx *Index) ByTags(tags ...string) []notes.Note {
 	if len(tags) == 0 {
@@ -132,6 +139,39 @@ func (idx *Index) Entities() []string {
 	}
 	slices.Sort(all)
 	return slices.Compact(all)
+}
+
+// Search performs a case-insensitive substring search across note paths, titles, and body lines.
+func (idx *Index) Search(query string) []SearchMatch {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return nil
+	}
+	var out []SearchMatch
+	for _, n := range idx.Notes {
+		if strings.Contains(strings.ToLower(n.Path), q) || strings.Contains(strings.ToLower(n.Title), q) {
+			out = append(out, SearchMatch{
+				NotePath:  n.Path,
+				NoteTitle: n.Title,
+				Line:      0,
+				Text:      n.Title,
+			})
+		}
+		if n.Body == "" {
+			continue
+		}
+		for i, line := range strings.Split(n.Body, "\n") {
+			if strings.Contains(strings.ToLower(line), q) {
+				out = append(out, SearchMatch{
+					NotePath:  n.Path,
+					NoteTitle: n.Title,
+					Line:      n.BodyStartLine + i + 1,
+					Text:      strings.TrimSpace(line),
+				})
+			}
+		}
+	}
+	return out
 }
 
 func hasAllFold(list, targets []string) bool {
