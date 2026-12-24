@@ -22,7 +22,7 @@ struct KartaApp: App {
 
                 Divider()
 
-                Button("Nueva nota") { store.showNewNoteSheet = true }
+                Button("Nueva nota") { store.openNewNoteSheet() }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(store.notebookDir.isEmpty)
 

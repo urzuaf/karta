@@ -103,3 +103,15 @@ struct CreateResult: Codable, Sendable {
         case slug, title, created
     }
 }
+
+struct MoveResult: Codable, Sendable {
+    let oldPath: String
+    let newPath: String
+    let fullPath: String
+
+    enum CodingKeys: String, CodingKey {
+        case oldPath = "old_path"
+        case newPath = "new_path"
+        case fullPath = "full_path"
+    }
+}

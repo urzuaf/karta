@@ -31,6 +31,7 @@ final class NotebookStore {
     var errorMessage: String?
     var isLoading = false
     var showNewNoteSheet = false
+    var newNoteFolder = ""
 
     var isDirty: Bool { selectedPath != nil && editorText != savedText }
 
@@ -161,12 +162,40 @@ final class NotebookStore {
         }
     }
 
-    func createNote(type: String, title: String) async {
+    func openNewNoteSheet(inFolder folder: String? = nil) {
+        if let folder {
+            newNoteFolder = folder
+        } else if case .folder(let activeDir) = filter {
+            newNoteFolder = activeDir
+        } else {
+            newNoteFolder = ""
+        }
+        showNewNoteSheet = true
+    }
+
+    func createNote(type: String, title: String, folder: String = "") async {
         guard !notebookDir.isEmpty else { return }
         do {
-            let res = try await cli.create(dir: notebookDir, type: type, title: title)
+            let res = try await cli.create(dir: notebookDir, type: type, title: title, folder: folder)
             await refresh()
             selectNote(path: res.path)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func moveNote(path: String, toFolder destDir: String) async {
+        guard !notebookDir.isEmpty else { return }
+        if isDirty, selectedPath == path {
+            await saveCurrentNote()
+        }
+        do {
+            let res = try await cli.move(dir: notebookDir, src: path, destDir: destDir)
+            let wasSelected = (selectedPath == path)
+            await refresh()
+            if wasSelected {
+                selectNote(path: res.newPath)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

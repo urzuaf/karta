@@ -22,7 +22,7 @@ struct ContentView: View {
                 .disabled(store.notebookDir.isEmpty)
 
                 Button {
-                    store.showNewNoteSheet = true
+                    store.openNewNoteSheet()
                 } label: {
                     Label("Nueva nota", systemImage: "square.and.pencil")
                 }
@@ -63,6 +63,16 @@ struct ContentView: View {
                     OutlineGroup(store.folderTree, children: \.children) { node in
                         Label(node.name, systemImage: "folder")
                             .tag(SidebarFilter.folder(node.path))
+                            .contextMenu {
+                                Button("Nueva nota aquí") {
+                                    store.openNewNoteSheet(inFolder: node.path)
+                                }
+                            }
+                            .dropDestination(for: String.self) { paths, _ in
+                                guard let notePath = paths.first else { return false }
+                                Task { await store.moveNote(path: notePath, toFolder: node.path) }
+                                return true
+                            }
                     }
                 }
             }
@@ -138,6 +148,18 @@ struct ContentView: View {
                         Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .tag(note.path)
+                    .draggable(note.path)
+                    .contextMenu {
+                        if !store.snapshot.dirs.isEmpty {
+                            Menu("Mover a…") {
+                                ForEach(store.snapshot.dirs, id: \.self) { dir in
+                                    Button(dir) {
+                                        Task { await store.moveNote(path: note.path, toFolder: dir) }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -219,6 +241,7 @@ struct ContentView: View {
 private struct NewNoteSheet: View {
     @Bindable var store: NotebookStore
     @State private var selectedType: String = "note"
+    @State private var selectedFolder: String = ""
     @State private var title: String = ""
 
     var body: some View {
@@ -228,6 +251,15 @@ private struct NewNoteSheet: View {
             Picker("Tipo", selection: $selectedType) {
                 ForEach(store.snapshot.types, id: \.self) { type in
                     Text(type).tag(type)
+                }
+            }
+
+            if !store.snapshot.dirs.isEmpty {
+                Picker("Carpeta", selection: $selectedFolder) {
+                    Text("Por defecto del tipo").tag("")
+                    ForEach(store.snapshot.dirs, id: \.self) { dir in
+                        Text(dir).tag(dir)
+                    }
                 }
             }
 
@@ -245,8 +277,9 @@ private struct NewNoteSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 340)
+        .frame(width: 360)
         .onAppear {
+            selectedFolder = store.newNoteFolder
             if !store.snapshot.types.contains(selectedType), let first = store.snapshot.types.first {
                 selectedType = first
             }
@@ -255,9 +288,10 @@ private struct NewNoteSheet: View {
 
     private func submit() {
         let chosenType = selectedType
+        let chosenFolder = selectedFolder
         let chosenTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         store.showNewNoteSheet = false
-        Task { await store.createNote(type: chosenType, title: chosenTitle) }
+        Task { await store.createNote(type: chosenType, title: chosenTitle, folder: chosenFolder) }
     }
 }
 

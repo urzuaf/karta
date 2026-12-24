@@ -23,10 +23,15 @@ struct KartaCLI: Sendable {
         try await runJSON(["search", "--dir", dir, "--json", query])
     }
 
-    func create(dir: String, type: String, title: String) async throws -> CreateResult {
+    func create(dir: String, type: String, title: String, folder: String = "") async throws -> CreateResult {
         var args = ["new", "--dir", dir, "--type", type, "--json"]
+        if !folder.isEmpty { args += ["--folder", folder] }
         if !title.isEmpty { args.append(title) }
         return try await runJSON(args)
+    }
+
+    func move(dir: String, src: String, destDir: String) async throws -> MoveResult {
+        try await runJSON(["move", "--dir", dir, "--json", src, destDir])
     }
 
     func daily(dir: String) async throws -> CreateResult {
