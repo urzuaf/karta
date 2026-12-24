@@ -14,6 +14,7 @@ import (
 var (
 	mdEngine         = goldmark.New(goldmark.WithExtensions(extension.GFM))
 	renderWikilinkRe = regexp.MustCompile(`\[\[([^\]|]+)(?:\|([^\]]+))?\]\]`)
+	renderEntityRe   = regexp.MustCompile(`(^|[^a-zA-Z0-9/_])@([a-zA-Z0-9_-]+)`)
 	calloutRe        = regexp.MustCompile(`(?s)<blockquote>\s*<p>\[!([A-Za-z]+)\](?:[ \t]*([^\n<]+))?(?:\n|<br\s*/?>)?(.*?)</blockquote>`)
 )
 
@@ -72,7 +73,7 @@ func rewriteWikilinks(body string) string {
 func rewriteLineWikilinks(line string) string {
 	parts := strings.Split(line, "`")
 	for i := 0; i < len(parts); i += 2 {
-		parts[i] = renderWikilinkRe.ReplaceAllStringFunc(parts[i], func(match string) string {
+		segment := renderWikilinkRe.ReplaceAllStringFunc(parts[i], func(match string) string {
 			sub := renderWikilinkRe.FindStringSubmatch(match)
 			target := strings.TrimSpace(sub[1])
 			label := target
@@ -80,6 +81,10 @@ func rewriteLineWikilinks(line string) string {
 				label = strings.TrimSpace(sub[2])
 			}
 			return fmt.Sprintf("[%s](karta://note/%s)", label, url.PathEscape(target))
+		})
+		parts[i] = renderEntityRe.ReplaceAllStringFunc(segment, func(match string) string {
+			sub := renderEntityRe.FindStringSubmatch(match)
+			return fmt.Sprintf("%s[@%s](karta://entity/%s)", sub[1], sub[2], url.PathEscape(sub[2]))
 		})
 	}
 	return strings.Join(parts, "`")

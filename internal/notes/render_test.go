@@ -22,6 +22,7 @@ func TestRenderHTML(t *testing.T) {
 		"- [x] Lista",
 		"",
 		"Ver [[arquitectura]] y [[clean-code|Clean Code]] pero no `[[inline]]`.",
+		"Coordinado con @juan y correo test@example.com, pero no `@decorator`.",
 		"",
 		"> [!INFO]",
 		"> Dato importante de contexto.",
@@ -30,7 +31,7 @@ func TestRenderHTML(t *testing.T) {
 		"> No olvidar respaldar.",
 		"",
 		"```go",
-		"// [[fenced]]",
+		"// [[fenced]] @fenced",
 		"```",
 	}, "\n")
 
@@ -46,8 +47,10 @@ func TestRenderHTML(t *testing.T) {
 		`type="checkbox"`,
 		`<a href="karta://note/arquitectura">arquitectura</a>`,
 		`<a href="karta://note/clean-code">Clean Code</a>`,
+		`<a href="karta://entity/juan">@juan</a>`,
 		"<code>[[inline]]</code>",
-		"// [[fenced]]",
+		"<code>@decorator</code>",
+		"// [[fenced]] @fenced",
 		`class="callout callout-info"`,
 		`<div class="callout-title">INFO</div>`,
 		"Dato importante de contexto.",
@@ -59,6 +62,9 @@ func TestRenderHTML(t *testing.T) {
 		if !strings.Contains(html, want) {
 			t.Errorf("HTML missing %q\nGot:\n%s", want, html)
 		}
+	}
+	if strings.Contains(html, "karta://entity/example") {
+		t.Errorf("HTML should not turn emails into entity links, got:\n%s", html)
 	}
 	if strings.Contains(html, "tags: [go]") {
 		t.Errorf("HTML should strip YAML frontmatter, got:\n%s", html)
