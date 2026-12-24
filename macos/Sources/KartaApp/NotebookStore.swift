@@ -362,13 +362,28 @@ final class NotebookStore {
             try await cli.delete(dir: notebookDir, path: note.path)
             backStack.removeAll { $0 == note.path }
             forwardStack.removeAll { $0 == note.path }
+
+            let visible = filteredNotes
+            var nextPath: String?
+            if selectedPath == note.path, let idx = visible.firstIndex(where: { $0.path == note.path }) {
+                if idx + 1 < visible.count {
+                    nextPath = visible[idx + 1].path
+                } else if idx > 0 {
+                    nextPath = visible[idx - 1].path
+                }
+            }
+
             withAnimation(.easeInOut(duration: 0.22)) {
                 snapshot.notes.removeAll { $0.path == note.path }
                 if selectedPath == note.path {
-                    selectedPath = nil
-                    editorText = ""
-                    savedText = ""
-                    previewHTML = ""
+                    if let nextPath {
+                        selectNote(path: nextPath, recordHistory: false)
+                    } else {
+                        selectedPath = nil
+                        editorText = ""
+                        savedText = ""
+                        previewHTML = ""
+                    }
                 }
             }
             await refresh()

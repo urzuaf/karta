@@ -204,7 +204,7 @@ struct ContentView: View {
                             }
                             .transition(.asymmetric(
                                 insertion: .opacity,
-                                removal: .opacity.combined(with: .move(edge: .leading))
+                                removal: .scale(scale: 0.85).combined(with: .opacity)
                             ))
                         }
                     }
