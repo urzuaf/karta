@@ -274,6 +274,7 @@ func cmdNew(args []string, stdout, stderr io.Writer, forcedType string) error {
 
 type snapshotPayload struct {
 	Notes     []notes.Note        `json:"notes"`
+	Dirs      []string            `json:"dirs"`
 	Tags      []string            `json:"tags"`
 	Entities  []string            `json:"entities"`
 	Tasks     []index.TaskItem    `json:"tasks"`
@@ -304,6 +305,7 @@ func cmdSnapshot(args []string, stdout, stderr io.Writer) error {
 
 	return writeJSON(stdout, snapshotPayload{
 		Notes:     nonNil(idx.Notes),
+		Dirs:      nonNil(idx.Dirs),
 		Tags:      nonNil(idx.Tags()),
 		Entities:  nonNil(idx.Entities()),
 		Tasks:     nonNil(idx.PendingTasks(inheritLastDirs(cfg)...)),

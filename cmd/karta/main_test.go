@@ -128,7 +128,8 @@ func TestCLI_JSONContract(t *testing.T) {
 	t.Run("snapshot_outputs_full_notebook_state", func(t *testing.T) {
 		repo := t.TempDir()
 		_ = os.MkdirAll(filepath.Join(repo, "daily"), 0o755)
-		_ = os.MkdirAll(filepath.Join(repo, "notes"), 0o755)
+		_ = os.MkdirAll(filepath.Join(repo, "notes", "sub"), 0o755)
+		_ = os.MkdirAll(filepath.Join(repo, "inbox"), 0o755)
 		_ = os.WriteFile(filepath.Join(repo, "notes", "arch.md"), []byte("---\ntitle: Arch\ntags: [go]\n---\n\nHablé con @ana.\n"), 0o644)
 		_ = os.WriteFile(filepath.Join(repo, "daily", "2026-12-01.md"), []byte("- [ ] Vieja\n"), 0o644)
 		_ = os.WriteFile(filepath.Join(repo, "daily", "2026-12-15.md"), []byte("Ver [[arch]].\n- [ ] Activa\n"), 0o644)
@@ -152,6 +153,9 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 		if len(snap.Types) != 2 || snap.Types[0] != "daily" || snap.Types[1] != "note" {
 			t.Errorf("types = %v, want [daily note]", snap.Types)
+		}
+		if len(snap.Dirs) != 4 || snap.Dirs[0] != "daily" || snap.Dirs[1] != "inbox" || snap.Dirs[2] != "notes" || snap.Dirs[3] != "notes/sub" {
+			t.Errorf("dirs = %v, want [daily inbox notes notes/sub]", snap.Dirs)
 		}
 	})
 

@@ -16,6 +16,7 @@ type Warning struct {
 
 type Index struct {
 	Notes     []notes.Note
+	Dirs      []string
 	Warnings  []Warning
 	byRel     map[string]string
 	bySlug    map[string]string
@@ -35,9 +36,17 @@ func Build(root string) (*Index, error) {
 			return err
 		}
 		if d.IsDir() {
-			if path != root && strings.HasPrefix(d.Name(), ".") {
+			if path == root {
+				return nil
+			}
+			if strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			idx.Dirs = append(idx.Dirs, filepath.ToSlash(rel))
 			return nil
 		}
 		if strings.HasPrefix(d.Name(), ".") || !strings.HasSuffix(d.Name(), ".md") {
