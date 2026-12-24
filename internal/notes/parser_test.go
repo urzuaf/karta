@@ -367,4 +367,27 @@ func TestParse_H2(t *testing.T) {
 			t.Errorf("Tasks = %+v, want empty", got.Tasks)
 		}
 	})
+
+	t.Run("08_extracts_excerpt_skipping_h1_and_code_blocks_with_25_word_limit", func(t *testing.T) {
+		empty, _ := Parse("notes/empty.md", []byte(""))
+		if empty.Excerpt != "" {
+			t.Errorf("empty note Excerpt = %q, want empty", empty.Excerpt)
+		}
+
+		words := strings.Repeat("palabra ", 30)
+		content := "# Mi Título\n\n```go\ncodigo ignorado\n```\n\n- [ ] " + words
+		got, err := Parse("notes/larga.md", []byte(content))
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		if strings.Contains(got.Excerpt, "Mi Título") || strings.Contains(got.Excerpt, "codigo") {
+			t.Errorf("Excerpt should skip H1 and code blocks, got %q", got.Excerpt)
+		}
+		if !strings.HasSuffix(got.Excerpt, "…") {
+			t.Errorf("Excerpt should end with ellipsis, got %q", got.Excerpt)
+		}
+		if count := len(strings.Fields(strings.TrimSuffix(got.Excerpt, "…"))); count != 25 {
+			t.Errorf("Excerpt word count = %d, want 25 (%q)", count, got.Excerpt)
+		}
+	})
 }

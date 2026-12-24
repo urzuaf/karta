@@ -6,6 +6,7 @@ type Note struct {
 	Title          string      `json:"title"`
 	Date           string      `json:"date,omitempty"`
 	Tags           []string    `json:"tags,omitempty"`
+	Excerpt        string      `json:"excerpt,omitempty"`
 	RawFrontmatter string      `json:"-"`
 	Body           string      `json:"-"`
 	BodyStartLine  int         `json:"-"`

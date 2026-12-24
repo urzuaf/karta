@@ -51,6 +51,7 @@ func extractBody(lines []string, start int, note *Note) string {
 	var inCode bool
 	var codeLang string
 	var codeLines []string
+	var excerptWords []string
 	seenEntities := make(map[string]bool)
 	seenLinks := make(map[string]bool)
 
@@ -77,11 +78,16 @@ func extractBody(lines []string, start int, note *Note) string {
 			continue
 		}
 
+		isFirstH1 := false
 		if firstTitle == "" && strings.HasPrefix(line, "# ") {
 			firstTitle = strings.TrimSpace(strings.TrimPrefix(line, "# "))
+			isFirstH1 = true
 		}
 		if task, ok := parseTask(trimmed, i+1); ok {
 			note.Tasks = append(note.Tasks, task)
+		}
+		if !isFirstH1 && len(excerptWords) <= 25 {
+			excerptWords = appendExcerptWords(excerptWords, trimmed)
 		}
 
 		clean := inlineCodeRe.ReplaceAllString(line, "")
@@ -93,7 +99,33 @@ func extractBody(lines []string, start int, note *Note) string {
 		}
 	}
 
+	if len(excerptWords) > 25 {
+		note.Excerpt = strings.Join(excerptWords[:25], " ") + "…"
+	} else if len(excerptWords) > 0 {
+		note.Excerpt = strings.Join(excerptWords, " ")
+	}
+
 	return firstTitle
+}
+
+func appendExcerptWords(dst []string, trimmed string) []string {
+	if trimmed == "" || trimmed == "---" {
+		return dst
+	}
+	s := strings.TrimLeft(trimmed, "#> ")
+	for _, prefix := range []string{"- [ ] ", "- [x] ", "- [X] ", "- ", "* "} {
+		if cut, ok := strings.CutPrefix(s, prefix); ok {
+			s = cut
+			break
+		}
+	}
+	for _, w := range strings.Fields(s) {
+		dst = append(dst, w)
+		if len(dst) > 25 {
+			break
+		}
+	}
+	return dst
 }
 
 func parseFrontmatter(lines []string) (Frontmatter, string, int, error) {
