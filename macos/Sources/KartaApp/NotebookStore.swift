@@ -20,6 +20,7 @@ final class NotebookStore {
     private let cli = KartaCLI()
     private let watcher = FolderWatcher()
     private var debounceTask: Task<Void, Never>?
+    let folderIcons = FolderIconStore()
 
     var notebookDir: String
     var autoSaveOnSwitch: Bool {

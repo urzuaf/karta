@@ -4,6 +4,8 @@ struct ContentView: View {
     @Bindable var store: NotebookStore
     @Namespace private var selectionNS
     @State private var expandedFolders: Set<String> = []
+    @State private var showTagsPopover = false
+    @State private var showEntitiesPopover = false
     @State private var wikilinkContext: WikilinkContext?
     @State private var wikilinkIndex = 0
     @State private var editorBridge = EditorBridge()
@@ -109,30 +111,17 @@ struct ContentView: View {
                     }
                 }
             }
-
-            if !store.snapshot.tags.isEmpty {
-                Section("Tags") {
-                    ForEach(store.snapshot.tags, id: \.self) { tag in
-                        Label(tag, systemImage: "number")
-                            .tag(SidebarFilter.tag(tag))
-                    }
-                }
-            }
-
-            if !store.snapshot.entities.isEmpty {
-                Section("Entidades") {
-                    ForEach(store.snapshot.entities, id: \.self) { entity in
-                        Label("@\(entity)", systemImage: "at")
-                            .tag(SidebarFilter.entity(entity))
-                    }
-                }
-            }
         }
         .navigationSplitViewColumnWidth(min: 180, ideal: 220)
     }
 
     private var middleList: some View {
         VStack(spacing: 0) {
+            if !store.snapshot.tags.isEmpty || !store.snapshot.entities.isEmpty {
+                filterBar
+                Divider()
+            }
+
             if let error = store.errorMessage {
                 Text(error)
                     .font(.caption)
@@ -232,6 +221,75 @@ struct ContentView: View {
             }
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+    }
+
+    private var filterBar: some View {
+        HStack(spacing: 6) {
+            if !store.snapshot.tags.isEmpty {
+                Button {
+                    showTagsPopover = true
+                } label: {
+                    Label("\(store.snapshot.tags.count)", systemImage: "number")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Filtrar por #tag")
+                .popover(isPresented: $showTagsPopover, arrowEdge: .bottom) {
+                    FilterPopover(title: "Tags", prefix: "#", items: store.snapshot.tags) { tag in
+                        store.filter = .tag(tag)
+                        showTagsPopover = false
+                    }
+                }
+            }
+
+            if !store.snapshot.entities.isEmpty {
+                Button {
+                    showEntitiesPopover = true
+                } label: {
+                    Label("\(store.snapshot.entities.count)", systemImage: "at")
+                        .font(.caption.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Filtrar por @entidad")
+                .popover(isPresented: $showEntitiesPopover, arrowEdge: .bottom) {
+                    FilterPopover(title: "Entidades", prefix: "@", items: store.snapshot.entities) { entity in
+                        store.filter = .entity(entity)
+                        showEntitiesPopover = false
+                    }
+                }
+            }
+
+            if case .tag(let tag) = store.filter {
+                activeFilterChip("#\(tag)")
+            } else if case .entity(let entity) = store.filter {
+                activeFilterChip("@\(entity)")
+            }
+
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+    }
+
+    private func activeFilterChip(_ label: String) -> some View {
+        Button {
+            store.filter = .all
+        } label: {
+            HStack(spacing: 4) {
+                Text(label).lineLimit(1)
+                Image(systemName: "xmark.circle.fill")
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color.accentColor.opacity(0.14))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("Quitar filtro")
     }
 
     @ViewBuilder
@@ -546,8 +604,10 @@ private struct FolderTreeRow: View {
     let node: FolderNode
     @Bindable var store: NotebookStore
     @Binding var expandedFolders: Set<String>
+    @State private var showIconPicker = false
 
     private var hasChildren: Bool { !(node.children ?? []).isEmpty }
+    private var iconName: String { store.folderIcons.icon(for: node.path, in: store.notebookDir) }
 
     private var isExpanded: Binding<Bool> {
         Binding(
@@ -584,13 +644,22 @@ private struct FolderTreeRow: View {
     }
 
     private var rowLabel: some View {
-        Label(node.name, systemImage: "folder")
+        Label(node.name, systemImage: iconName)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { handleTap() }
             .contextMenu {
                 Button("Nueva nota aquí") {
                     store.openNewNoteSheet(inFolder: node.path)
+                }
+                Button("Cambiar ícono…") {
+                    showIconPicker = true
+                }
+            }
+            .popover(isPresented: $showIconPicker, arrowEdge: .trailing) {
+                FolderIconPicker(current: iconName) { chosen in
+                    store.folderIcons.setIcon(chosen, for: node.path, in: store.notebookDir)
+                    showIconPicker = false
                 }
             }
             .dropDestination(for: String.self) { paths, _ in
@@ -669,5 +738,47 @@ private struct WikilinkPopup: View {
                 .stroke(Color.primary.opacity(0.12), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+    }
+}
+
+private struct FilterPopover: View {
+    let title: String
+    let prefix: String
+    let items: [String]
+    let onSelect: (String) -> Void
+    @State private var query = ""
+
+    private var filtered: [String] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return items }
+        return items.filter { $0.localizedCaseInsensitiveContains(q) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            TextField("Filtrar \(title.lowercased())…", text: $query)
+                .textFieldStyle(.roundedBorder)
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    ForEach(filtered, id: \.self) { item in
+                        Button {
+                            onSelect(item)
+                        } label: {
+                            Text("\(prefix)\(item)")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: 220)
+        }
+        .padding(12)
+        .frame(width: 240)
     }
 }

@@ -1,0 +1,89 @@
+import Foundation
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class FolderIconStore {
+    static let symbols: [String] = [
+        "folder", "book", "books.vertical", "calendar",
+        "doc.text", "chevron.left.forwardslash.chevron.right", "terminal", "hammer",
+        "lightbulb", "star", "briefcase", "archivebox",
+        "tray", "bookmark", "person", "person.2",
+        "globe", "brain", "checklist", "sparkles",
+        "tag", "wrench", "cpu", "music.note",
+        "film", "cart", "heart", "flag",
+    ]
+
+    private static let defaultsKey = "karta.folderIcons"
+    private var mapping: [String: String]
+
+    init() {
+        self.mapping = UserDefaults.standard.dictionary(forKey: Self.defaultsKey) as? [String: String] ?? [:]
+    }
+
+    func icon(for relPath: String, in notebookDir: String) -> String {
+        let key = stableKey(for: relPath, in: notebookDir)
+        return mapping[key] ?? mapping[relPath] ?? "folder"
+    }
+
+    func setIcon(_ symbol: String?, for relPath: String, in notebookDir: String) {
+        let key = stableKey(for: relPath, in: notebookDir)
+        if let symbol, symbol != "folder" {
+            mapping[key] = symbol
+        } else {
+            mapping.removeValue(forKey: key)
+            mapping.removeValue(forKey: relPath)
+        }
+        UserDefaults.standard.set(mapping, forKey: Self.defaultsKey)
+    }
+
+    private func stableKey(for relPath: String, in notebookDir: String) -> String {
+        guard !notebookDir.isEmpty else { return relPath }
+        let url = URL(fileURLWithPath: notebookDir).appendingPathComponent(relPath)
+        if let values = try? url.resourceValues(forKeys: [.fileResourceIdentifierKey]),
+           let id = values.fileResourceIdentifier,
+           let data = try? NSKeyedArchiver.archivedData(withRootObject: id, requiringSecureCoding: false) {
+            return "id:" + data.base64EncodedString()
+        }
+        return relPath
+    }
+}
+
+struct FolderIconPicker: View {
+    let current: String
+    let onSelect: (String?) -> Void
+
+    private let columns = Array(repeating: GridItem(.fixed(32), spacing: 6), count: 7)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ícono de carpeta").font(.headline)
+
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(FolderIconStore.symbols, id: \.self) { symbol in
+                    let isActive = symbol == current
+                    Button {
+                        onSelect(symbol)
+                    } label: {
+                        Image(systemName: symbol)
+                            .frame(width: 28, height: 28)
+                            .background(isActive ? Color.accentColor.opacity(0.2) : Color.clear)
+                            .foregroundStyle(isActive ? Color.accentColor : .primary)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if current != "folder" {
+                Divider()
+                Button("Restaurar predeterminado") { onSelect(nil) }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+    }
+}
