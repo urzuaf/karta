@@ -211,15 +211,26 @@ func buildContent(root string, nt NoteType, dir string, data templateData) (stri
 }
 
 func renderFrontmatter(data templateData) (string, error) {
-	fmBytes, err := yaml.Marshal(notes.Frontmatter{
-		Title: data.Title,
-		Date:  data.Date,
-		Tags:  data.Tags,
-	})
+	titleBytes, err := yaml.Marshal(data.Title)
 	if err != nil {
 		return "", err
 	}
-	return "---\n" + string(fmBytes) + "---\n", nil
+	titleVal := strings.TrimSpace(string(titleBytes))
+
+	tagsVal := "[]"
+	if len(data.Tags) > 0 {
+		quoted := make([]string, len(data.Tags))
+		for i, t := range data.Tags {
+			b, err := yaml.Marshal(t)
+			if err != nil {
+				return "", err
+			}
+			quoted[i] = strings.TrimSpace(string(b))
+		}
+		tagsVal = "[" + strings.Join(quoted, ", ") + "]"
+	}
+
+	return fmt.Sprintf("---\ntitle: %s\ndate: %s\ntags: %s\n---\n", titleVal, data.Date, tagsVal), nil
 }
 
 func renderTemplate(name, text string, data templateData) (string, error) {

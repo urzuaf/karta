@@ -75,7 +75,7 @@ func TestCreate(t *testing.T) {
 			Type:  "note",
 			Title: "Arquitectura Karta!",
 			Date:  day,
-			Tags:  []string{"go", "note"},
+			Tags:  []string{"go", "karta"},
 		})
 		if err != nil {
 			t.Fatalf("Create: %v", err)
@@ -88,6 +88,9 @@ func TestCreate(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ReadFile: %v", err)
 		}
+		if !strings.Contains(string(raw), "tags: [go, karta]") {
+			t.Errorf("expected inline tags format, got:\n%s", string(raw))
+		}
 		parsed, err := notes.Parse(res.Path, raw)
 		if err != nil {
 			t.Fatalf("Parse created note: %v", err)
@@ -95,8 +98,17 @@ func TestCreate(t *testing.T) {
 		if parsed.Title != "Arquitectura Karta!" || parsed.Date != "2026-12-23" {
 			t.Errorf("parsed metadata = (%q, %q)", parsed.Title, parsed.Date)
 		}
-		if !slices.Equal(parsed.Tags, []string{"note", "go"}) {
-			t.Errorf("Tags = %v, want [note go]", parsed.Tags)
+		if !slices.Equal(parsed.Tags, []string{"go", "karta"}) {
+			t.Errorf("Tags = %v, want [go karta]", parsed.Tags)
+		}
+
+		emptyRes, err := Create(root, cfg, CreateOptions{Type: "note", Title: "Sin Tags", Date: day})
+		if err != nil {
+			t.Fatalf("Create empty tags: %v", err)
+		}
+		emptyRaw, _ := os.ReadFile(emptyRes.FullPath)
+		if !strings.Contains(string(emptyRaw), "tags: []") {
+			t.Errorf("expected tags: [] for note without tags, got:\n%s", string(emptyRaw))
 		}
 	})
 

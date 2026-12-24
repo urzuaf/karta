@@ -47,7 +47,6 @@ func defaultConfig() Config {
 			"note": {
 				Dir:      "notes",
 				Filename: "{{.Date}}-{{.Slug}}.md",
-				Tags:     []string{"note"},
 			},
 			"daily": {
 				Dir:         "daily",
