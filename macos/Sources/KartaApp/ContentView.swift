@@ -417,15 +417,13 @@ private struct FolderTreeRow: View {
 
     private func handleTap() {
         let wasSelected = store.filter == .folder(node.path)
-        withAnimation(.easeInOut(duration: 0.16)) {
-            store.filter = .folder(node.path)
-            expandAncestors(of: node.path)
-            if hasChildren {
-                if !expandedFolders.contains(node.path) {
-                    expandedFolders.insert(node.path)
-                } else if wasSelected && !hasSelectedDescendant {
-                    expandedFolders.remove(node.path)
-                }
+        store.filter = .folder(node.path)
+        expandAncestors(of: node.path)
+        if hasChildren {
+            if !expandedFolders.contains(node.path) {
+                expandedFolders.insert(node.path)
+            } else if wasSelected && !hasSelectedDescendant {
+                expandedFolders.remove(node.path)
             }
         }
     }

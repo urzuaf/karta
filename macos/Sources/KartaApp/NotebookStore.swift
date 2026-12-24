@@ -24,6 +24,7 @@ final class NotebookStore {
         didSet { UserDefaults.standard.set(autoSaveOnSwitch, forKey: Self.autoSaveKey) }
     }
     var snapshot: Snapshot = .empty
+    var folderTree: [FolderNode] = []
     var filter: SidebarFilter = .all
     var searchQuery: String = ""
     var searchResults: [SearchMatch] = []
@@ -55,10 +56,6 @@ final class NotebookStore {
         case .entity(let entity):
             return "@\(entity)"
         }
-    }
-
-    var folderTree: [FolderNode] {
-        FolderNode.buildTree(from: snapshot.dirs)
     }
 
     var filteredNotes: [Note] {
@@ -145,7 +142,11 @@ final class NotebookStore {
         defer { isLoading = false }
 
         do {
-            snapshot = try await cli.snapshot(dir: notebookDir)
+            let next = try await cli.snapshot(dir: notebookDir)
+            if next.dirs != snapshot.dirs {
+                folderTree = FolderNode.buildTree(from: next.dirs)
+            }
+            snapshot = next
             if selectedPath == nil, let first = snapshot.notes.first {
                 selectNote(path: first.path)
             }
