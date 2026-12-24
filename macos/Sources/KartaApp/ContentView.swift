@@ -35,13 +35,15 @@ struct ContentView: View {
                 .help("Nota siguiente (⌘])")
                 .disabled(!store.canGoForward)
 
-                Button {
-                    Task { await store.openDaily() }
-                } label: {
-                    Label("Daily", systemImage: "calendar")
+                if store.hasDailyType {
+                    Button {
+                        Task { await store.openDaily() }
+                    } label: {
+                        Label("Daily", systemImage: "calendar")
+                    }
+                    .help("Abrir o crear Daily de hoy (⌘D)")
+                    .disabled(store.notebookDir.isEmpty)
                 }
-                .help("Abrir o crear Daily de hoy (⌘D)")
-                .disabled(store.notebookDir.isEmpty)
 
                 Button {
                     store.openNewNoteSheet()
@@ -364,7 +366,7 @@ struct ContentView: View {
 
 private struct NewNoteSheet: View {
     @Bindable var store: NotebookStore
-    @State private var selectedType: String = "note"
+    @State private var selectedType: String = ""
     @State private var selectedFolder: String = ""
     @State private var title: String = ""
 
@@ -372,24 +374,30 @@ private struct NewNoteSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Nueva nota").font(.headline)
 
-            Picker("Tipo", selection: $selectedType) {
-                ForEach(store.snapshot.types, id: \.self) { type in
-                    Text(type).tag(type)
-                }
-            }
-
-            if !store.snapshot.dirs.isEmpty {
-                Picker("Carpeta", selection: $selectedFolder) {
-                    Text("Por defecto del tipo").tag("")
-                    ForEach(store.snapshot.dirs, id: \.self) { dir in
-                        Text(dir).tag(dir)
+            if store.snapshot.types.isEmpty {
+                Text("No hay tipos configurados en .karta/config.yaml. Ejecuta 'karta init' en tu carpeta de notas para crear una configuración inicial.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker("Tipo", selection: $selectedType) {
+                    ForEach(store.snapshot.types, id: \.self) { type in
+                        Text(type).tag(type)
                     }
                 }
-            }
 
-            TextField("Título", text: $title)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { submit() }
+                if !store.snapshot.dirs.isEmpty {
+                    Picker("Carpeta", selection: $selectedFolder) {
+                        Text("Por defecto del tipo").tag("")
+                        ForEach(store.snapshot.dirs, id: \.self) { dir in
+                            Text(dir).tag(dir)
+                        }
+                    }
+                }
+
+                TextField("Título", text: $title)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { submit() }
+            }
 
             HStack {
                 Spacer()
@@ -397,15 +405,20 @@ private struct NewNoteSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Crear") { submit() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty && selectedType != "daily")
+                    .disabled(
+                        selectedType.isEmpty ||
+                        (title.trimmingCharacters(in: .whitespaces).isEmpty && selectedType != "daily")
+                    )
             }
         }
         .padding(20)
         .frame(width: 360)
         .onAppear {
             selectedFolder = store.newNoteFolder
-            if !store.snapshot.types.contains(selectedType), let first = store.snapshot.types.first {
-                selectedType = first
+            if !store.snapshot.types.contains(selectedType) {
+                selectedType = store.snapshot.types.contains("note")
+                    ? "note"
+                    : (store.snapshot.types.first ?? "")
             }
         }
     }

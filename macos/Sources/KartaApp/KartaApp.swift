@@ -30,7 +30,7 @@ struct KartaApp: App {
                     Task { await store.openDaily() }
                 }
                 .keyboardShortcut("d", modifiers: .command)
-                .disabled(store.notebookDir.isEmpty)
+                .disabled(store.notebookDir.isEmpty || !store.hasDailyType)
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Guardar nota") {

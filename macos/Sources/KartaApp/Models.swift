@@ -16,7 +16,7 @@ struct Snapshot: Codable, Sendable {
         entities: [],
         tasks: [],
         backlinks: [:],
-        types: ["daily", "note"]
+        types: []
     )
 }
 
