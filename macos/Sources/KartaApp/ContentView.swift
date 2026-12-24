@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Bindable var store: NotebookStore
     @Namespace private var selectionNS
+    @State private var expandedFolders: Set<String> = []
 
     var body: some View {
         NavigationSplitView {
@@ -54,19 +55,12 @@ struct ContentView: View {
 
             if !store.folderTree.isEmpty {
                 Section("Carpetas") {
-                    OutlineGroup(store.folderTree, children: \.children) { node in
-                        Label(node.name, systemImage: "folder")
-                            .tag(SidebarFilter.folder(node.path))
-                            .contextMenu {
-                                Button("Nueva nota aquí") {
-                                    store.openNewNoteSheet(inFolder: node.path)
-                                }
-                            }
-                            .dropDestination(for: String.self) { paths, _ in
-                                guard let notePath = paths.first else { return false }
-                                Task { await store.moveNote(path: notePath, toFolder: node.path) }
-                                return true
-                            }
+                    ForEach(store.folderTree) { node in
+                        FolderTreeRow(
+                            node: node,
+                            store: store,
+                            expandedFolders: $expandedFolders
+                        )
                     }
                 }
             }
@@ -360,5 +354,87 @@ private struct NoteRowView: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
+    }
+}
+
+private struct FolderTreeRow: View {
+    let node: FolderNode
+    @Bindable var store: NotebookStore
+    @Binding var expandedFolders: Set<String>
+
+    private var hasChildren: Bool { !(node.children ?? []).isEmpty }
+
+    private var isExpanded: Binding<Bool> {
+        Binding(
+            get: { expandedFolders.contains(node.path) },
+            set: { open in
+                if open {
+                    expandedFolders.insert(node.path)
+                } else if !hasSelectedDescendant {
+                    expandedFolders.remove(node.path)
+                }
+            }
+        )
+    }
+
+    private var hasSelectedDescendant: Bool {
+        guard case .folder(let active) = store.filter else { return false }
+        return active.hasPrefix(node.path + "/")
+    }
+
+    var body: some View {
+        if hasChildren {
+            DisclosureGroup(isExpanded: isExpanded) {
+                ForEach(node.children ?? []) { child in
+                    FolderTreeRow(node: child, store: store, expandedFolders: $expandedFolders)
+                }
+            } label: {
+                rowLabel
+            }
+            .tag(SidebarFilter.folder(node.path))
+        } else {
+            rowLabel
+                .tag(SidebarFilter.folder(node.path))
+        }
+    }
+
+    private var rowLabel: some View {
+        Label(node.name, systemImage: "folder")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { handleTap() }
+            .contextMenu {
+                Button("Nueva nota aquí") {
+                    store.openNewNoteSheet(inFolder: node.path)
+                }
+            }
+            .dropDestination(for: String.self) { paths, _ in
+                guard let notePath = paths.first else { return false }
+                Task { await store.moveNote(path: notePath, toFolder: node.path) }
+                return true
+            }
+    }
+
+    private func handleTap() {
+        let wasSelected = store.filter == .folder(node.path)
+        withAnimation(.easeInOut(duration: 0.16)) {
+            store.filter = .folder(node.path)
+            expandAncestors(of: node.path)
+            if hasChildren {
+                if !expandedFolders.contains(node.path) {
+                    expandedFolders.insert(node.path)
+                } else if wasSelected && !hasSelectedDescendant {
+                    expandedFolders.remove(node.path)
+                }
+            }
+        }
+    }
+
+    private func expandAncestors(of path: String) {
+        var current = (path as NSString).deletingLastPathComponent
+        while !current.isEmpty && current != "." {
+            expandedFolders.insert(current)
+            current = (current as NSString).deletingLastPathComponent
+        }
     }
 }
