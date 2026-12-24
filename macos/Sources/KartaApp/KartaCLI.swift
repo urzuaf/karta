@@ -1,0 +1,88 @@
+import Foundation
+
+struct KartaCLI: Sendable {
+    enum CLIError: LocalizedError {
+        case binaryNotFound
+        case failed(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .binaryNotFound:
+                "No se encontró el binario 'karta'. Instálalo con 'go install ./cmd/karta' o define KARTA_BIN."
+            case .failed(let message):
+                message
+            }
+        }
+    }
+
+    func snapshot(dir: String) async throws -> Snapshot {
+        try await runJSON(["snapshot", "--dir", dir])
+    }
+
+    func search(dir: String, query: String) async throws -> [SearchMatch] {
+        try await runJSON(["search", "--dir", dir, "--json", query])
+    }
+
+    func create(dir: String, type: String, title: String) async throws -> CreateResult {
+        var args = ["new", "--dir", dir, "--type", type, "--json"]
+        if !title.isEmpty { args.append(title) }
+        return try await runJSON(args)
+    }
+
+    func daily(dir: String) async throws -> CreateResult {
+        try await runJSON(["daily", "--dir", dir, "--json"])
+    }
+
+    private func runJSON<T: Decodable & Sendable>(_ args: [String]) async throws -> T {
+        let bin = try resolveBinary()
+        let data = try await Task.detached(priority: .userInitiated) {
+            try Self.exec(binary: bin, args: args)
+        }.value
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func resolveBinary() throws -> String {
+        let fm = FileManager.default
+        let env = ProcessInfo.processInfo.environment
+        let home = fm.homeDirectoryForCurrentUser.path
+        let candidates = [
+            env["KARTA_BIN"],
+            "\(home)/go/bin/karta",
+            "/opt/homebrew/bin/karta",
+            "/usr/local/bin/karta",
+        ].compactMap { $0 }
+
+        for path in candidates where fm.isExecutableFile(atPath: path) {
+            return path
+        }
+        return "/usr/bin/env"
+    }
+
+    private static func exec(binary: String, args: [String]) throws -> Data {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: binary)
+        process.arguments = binary == "/usr/bin/env" ? ["karta"] + args : args
+
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        process.standardOutput = outPipe
+        process.standardError = errPipe
+
+        do {
+            try process.run()
+        } catch {
+            throw CLIError.binaryNotFound
+        }
+
+        // Read stdout before waitUntilExit to avoid deadlocks when output exceeds 64 KB.
+        let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+        let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+
+        guard process.terminationStatus == 0 else {
+            let msg = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw CLIError.failed(msg?.isEmpty == false ? msg! : "karta falló (exit \(process.terminationStatus))")
+        }
+        return outData
+    }
+}

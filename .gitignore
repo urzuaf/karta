@@ -1,3 +1,5 @@
 docs/
 AGENTS.md
 IDEA.md
+macos/.build/
+macos/.swiftpm/

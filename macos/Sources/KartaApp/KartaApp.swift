@@ -1,0 +1,46 @@
+import AppKit
+import SwiftUI
+
+@main
+struct KartaApp: App {
+    @State private var store = NotebookStore()
+
+    init() {
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+
+    var body: some Scene {
+        WindowGroup("Karta") {
+            ContentView(store: store)
+                .frame(minWidth: 820, minHeight: 520)
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Nueva nota") { store.showNewNoteSheet = true }
+                    .keyboardShortcut("n", modifiers: .command)
+                    .disabled(store.notebookDir.isEmpty)
+
+                Button("Abrir Daily de hoy") {
+                    Task { await store.openDaily() }
+                }
+                .keyboardShortcut("d", modifiers: .command)
+                .disabled(store.notebookDir.isEmpty)
+            }
+            CommandGroup(replacing: .saveItem) {
+                Button("Guardar nota") {
+                    Task { await store.saveCurrentNote() }
+                }
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(!store.isDirty)
+            }
+            CommandGroup(after: .toolbar) {
+                Button("Refrescar índice") {
+                    Task { await store.refresh() }
+                }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(store.notebookDir.isEmpty)
+            }
+        }
+    }
+}

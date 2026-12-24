@@ -1,0 +1,151 @@
+import AppKit
+import Foundation
+import Observation
+
+enum SidebarFilter: Hashable {
+    case all
+    case tasks
+    case tag(String)
+    case entity(String)
+}
+
+@MainActor
+@Observable
+final class NotebookStore {
+    private static let dirKey = "karta.notebookDir"
+    private let cli = KartaCLI()
+
+    var notebookDir: String
+    var snapshot: Snapshot = .empty
+    var filter: SidebarFilter = .all
+    var searchQuery: String = ""
+    var searchResults: [SearchMatch] = []
+    var selectedPath: String?
+    var editorText: String = ""
+    var savedText: String = ""
+    var errorMessage: String?
+    var isLoading = false
+    var showNewNoteSheet = false
+
+    var isDirty: Bool { selectedPath != nil && editorText != savedText }
+
+    var selectedNote: Note? {
+        guard let selectedPath else { return nil }
+        return snapshot.notes.first { $0.path == selectedPath }
+    }
+
+    var filteredNotes: [Note] {
+        switch filter {
+        case .all, .tasks:
+            return snapshot.notes
+        case .tag(let tag):
+            return snapshot.notes.filter { ($0.tags ?? []).contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
+        case .entity(let entity):
+            return snapshot.notes.filter { ($0.entities ?? []).contains { $0.caseInsensitiveCompare(entity) == .orderedSame } }
+        }
+    }
+
+    var currentBacklinks: [Note] {
+        guard let selectedPath, let paths = snapshot.backlinks[selectedPath] else { return [] }
+        let byPath = Dictionary(uniqueKeysWithValues: snapshot.notes.map { ($0.path, $0) })
+        return paths.compactMap { byPath[$0] }
+    }
+
+    init() {
+        let stored = UserDefaults.standard.string(forKey: Self.dirKey) ?? ""
+        let envDir = ProcessInfo.processInfo.environment["KARTA_DIR"] ?? ""
+        self.notebookDir = stored.isEmpty ? envDir : stored
+    }
+
+    func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Abrir notebook"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        notebookDir = url.path
+        UserDefaults.standard.set(notebookDir, forKey: Self.dirKey)
+        selectedPath = nil
+        editorText = ""
+        savedText = ""
+        Task { await refresh() }
+    }
+
+    func refresh() async {
+        guard !notebookDir.isEmpty else { return }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            snapshot = try await cli.snapshot(dir: notebookDir)
+            if selectedPath == nil, let first = snapshot.notes.first {
+                selectNote(path: first.path)
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func runSearch() async {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !notebookDir.isEmpty, !q.isEmpty else {
+            searchResults = []
+            return
+        }
+        do {
+            searchResults = try await cli.search(dir: notebookDir, query: q)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func selectNote(path: String) {
+        selectedPath = path
+        let url = URL(fileURLWithPath: notebookDir).appendingPathComponent(path)
+        do {
+            let content = try String(contentsOf: url, encoding: .utf8)
+            editorText = content
+            savedText = content
+            errorMessage = nil
+        } catch {
+            errorMessage = "No se pudo leer \(path): \(error.localizedDescription)"
+        }
+    }
+
+    func saveCurrentNote() async {
+        guard let selectedPath, !notebookDir.isEmpty else { return }
+        let url = URL(fileURLWithPath: notebookDir).appendingPathComponent(selectedPath)
+        do {
+            try editorText.write(to: url, atomically: true, encoding: .utf8)
+            savedText = editorText
+            await refresh()
+        } catch {
+            errorMessage = "No se pudo guardar \(selectedPath): \(error.localizedDescription)"
+        }
+    }
+
+    func openDaily() async {
+        guard !notebookDir.isEmpty else { return }
+        do {
+            let res = try await cli.daily(dir: notebookDir)
+            await refresh()
+            selectNote(path: res.path)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func createNote(type: String, title: String) async {
+        guard !notebookDir.isEmpty else { return }
+        do {
+            let res = try await cli.create(dir: notebookDir, type: type, title: title)
+            await refresh()
+            selectNote(path: res.path)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

@@ -1,0 +1,258 @@
+import SwiftUI
+
+struct ContentView: View {
+    @Bindable var store: NotebookStore
+
+    var body: some View {
+        NavigationSplitView {
+            sidebar
+        } content: {
+            middleList
+        } detail: {
+            editorPane
+        }
+        .toolbar {
+            ToolbarItemGroup {
+                Button {
+                    Task { await store.openDaily() }
+                } label: {
+                    Label("Daily", systemImage: "calendar")
+                }
+                .help("Abrir o crear Daily de hoy (⌘D)")
+                .disabled(store.notebookDir.isEmpty)
+
+                Button {
+                    store.showNewNoteSheet = true
+                } label: {
+                    Label("Nueva nota", systemImage: "square.and.pencil")
+                }
+                .help("Nueva nota (⌘N)")
+                .disabled(store.notebookDir.isEmpty)
+
+                Button {
+                    Task { await store.refresh() }
+                } label: {
+                    Label("Refrescar", systemImage: "arrow.clockwise")
+                }
+                .help("Refrescar índice (⌘R)")
+                .disabled(store.notebookDir.isEmpty)
+            }
+        }
+        .sheet(isPresented: $store.showNewNoteSheet) {
+            NewNoteSheet(store: store)
+        }
+        .task {
+            await store.refresh()
+        }
+    }
+
+    private var sidebar: some View {
+        List(selection: $store.filter) {
+            Section("Notebook") {
+                Button {
+                    store.chooseFolder()
+                } label: {
+                    Label(
+                        store.notebookDir.isEmpty
+                            ? "Elegir carpeta..."
+                            : URL(fileURLWithPath: store.notebookDir).lastPathComponent,
+                        systemImage: "folder"
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Label("Todas las notas", systemImage: "doc.text")
+                    .badge(store.snapshot.notes.count)
+                    .tag(SidebarFilter.all)
+
+                Label("Tareas pendientes", systemImage: "checklist")
+                    .badge(store.snapshot.tasks.count)
+                    .tag(SidebarFilter.tasks)
+            }
+
+            if !store.snapshot.tags.isEmpty {
+                Section("Tags") {
+                    ForEach(store.snapshot.tags, id: \.self) { tag in
+                        Label(tag, systemImage: "number")
+                            .tag(SidebarFilter.tag(tag))
+                    }
+                }
+            }
+
+            if !store.snapshot.entities.isEmpty {
+                Section("Entidades") {
+                    ForEach(store.snapshot.entities, id: \.self) { entity in
+                        Label("@\(entity)", systemImage: "at")
+                            .tag(SidebarFilter.entity(entity))
+                    }
+                }
+            }
+        }
+        .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+    }
+
+    private var middleList: some View {
+        VStack(spacing: 0) {
+            if let error = store.errorMessage {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.red.opacity(0.08))
+            }
+
+            if !store.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                List(store.searchResults) { match in
+                    Button {
+                        store.selectNote(path: match.notePath)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(match.noteTitle).font(.headline)
+                            Text(match.line > 0 ? "L\(match.line): \(match.text)" : match.notePath)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else if store.filter == .tasks {
+                List(store.snapshot.tasks) { task in
+                    Button {
+                        store.selectNote(path: task.notePath)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(task.text).font(.body)
+                            Text("\(task.noteTitle) · L\(task.line)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                List(store.filteredNotes, selection: Binding(
+                    get: { store.selectedPath },
+                    set: { if let path = $0 { store.selectNote(path: path) } }
+                )) { note in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(note.title).font(.headline).lineLimit(1)
+                        Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .tag(note.path)
+                }
+            }
+        }
+        .searchable(text: $store.searchQuery, prompt: "Buscar por nombre o contenido")
+        .onChange(of: store.searchQuery) { _, _ in
+            Task { await store.runSearch() }
+        }
+        .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+    }
+
+    @ViewBuilder
+    private var editorPane: some View {
+        if let note = store.selectedNote {
+            VStack(spacing: 0) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(note.title).font(.title3.bold())
+                            if store.isDirty {
+                                Circle().fill(.orange).frame(width: 8, height: 8)
+                            }
+                        }
+                        Text(note.path).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Guardar") {
+                        Task { await store.saveCurrentNote() }
+                    }
+                    .disabled(!store.isDirty)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+
+                Divider()
+
+                TextEditor(text: $store.editorText)
+                    .font(.system(.body, design: .monospaced))
+                    .padding(8)
+
+                if !store.currentBacklinks.isEmpty {
+                    Divider()
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Text("Backlinks:")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+                            ForEach(store.currentBacklinks) { bl in
+                                Button(bl.title) {
+                                    store.selectNote(path: bl.path)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                    }
+                }
+            }
+        } else {
+            ContentUnavailableView(
+                store.notebookDir.isEmpty ? "Elige una carpeta de notas" : "Selecciona una nota",
+                systemImage: "doc.text",
+                description: Text(store.notebookDir.isEmpty
+                    ? "Usa 'Elegir carpeta...' en la barra lateral para abrir tu repositorio Markdown."
+                    : "Elige una nota de la lista o crea una nueva con ⌘N / ⌘D.")
+            )
+        }
+    }
+}
+
+private struct NewNoteSheet: View {
+    @Bindable var store: NotebookStore
+    @State private var selectedType: String = "note"
+    @State private var title: String = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Nueva nota").font(.headline)
+
+            Picker("Tipo", selection: $selectedType) {
+                ForEach(store.snapshot.types, id: \.self) { type in
+                    Text(type).tag(type)
+                }
+            }
+
+            TextField("Título", text: $title)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { submit() }
+
+            HStack {
+                Spacer()
+                Button("Cancelar") { store.showNewNoteSheet = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Crear") { submit() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty && selectedType != "daily")
+            }
+        }
+        .padding(20)
+        .frame(width: 340)
+        .onAppear {
+            if !store.snapshot.types.contains(selectedType), let first = store.snapshot.types.first {
+                selectedType = first
+            }
+        }
+    }
+
+    private func submit() {
+        let chosenType = selectedType
+        let chosenTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.showNewNoteSheet = false
+        Task { await store.createNote(type: chosenType, title: chosenTitle) }
+    }
+}
