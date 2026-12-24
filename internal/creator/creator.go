@@ -47,6 +47,9 @@ type templateData struct {
 // Create creates a new note according to cfg and opts. If the target file already exists,
 // it is not overwritten and Created is false.
 func Create(root string, cfg Config, opts CreateOptions) (CreateResult, error) {
+	if len(cfg.Types) == 0 {
+		return CreateResult{}, errors.New("no note types configured (run 'karta init' or create .karta/config.yaml)")
+	}
 	typeName := opts.Type
 	if typeName == "" {
 		typeName = "note"

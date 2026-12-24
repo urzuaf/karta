@@ -28,6 +28,10 @@ func TestCLI_JSONContract(t *testing.T) {
 
 	t.Run("new_daily_and_list_json_roundtrip", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
+		if err := run([]string{"init", "--dir", dir, "--json"}, &out, &errBuf); err != nil {
+			t.Fatalf("init: %v", err)
+		}
+		out.Reset()
 		if err := run([]string{"new", "--dir", dir, "--tag", "go,cli", "--json", "Nota Inicial"}, &out, &errBuf); err != nil {
 			t.Fatalf("new: %v", err)
 		}
@@ -75,6 +79,11 @@ func TestCLI_JSONContract(t *testing.T) {
 
 	t.Run("tasks_defaults_to_latest_daily_and_all_includes_history", func(t *testing.T) {
 		repo := t.TempDir()
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"init", "--dir", repo}, &out, &errBuf); err != nil {
+			t.Fatalf("init: %v", err)
+		}
+		out.Reset()
 		dailyDir := filepath.Join(repo, "daily")
 		if err := os.MkdirAll(dailyDir, 0o755); err != nil {
 			t.Fatal(err)
@@ -82,7 +91,6 @@ func TestCLI_JSONContract(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(dailyDir, "2026-12-01.md"), []byte("- [ ] Pendiente\n- [ ] Cerrada\n"), 0o644)
 		_ = os.WriteFile(filepath.Join(dailyDir, "2026-12-15.md"), []byte("- [ ] Pendiente\n- [x] Cerrada\n"), 0o644)
 
-		var out, errBuf bytes.Buffer
 		if err := run([]string{"tasks", "--dir", repo, "--json"}, &out, &errBuf); err != nil {
 			t.Fatalf("tasks: %v", err)
 		}
@@ -127,6 +135,11 @@ func TestCLI_JSONContract(t *testing.T) {
 
 	t.Run("snapshot_outputs_full_notebook_state", func(t *testing.T) {
 		repo := t.TempDir()
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"init", "--dir", repo}, &out, &errBuf); err != nil {
+			t.Fatalf("init: %v", err)
+		}
+		out.Reset()
 		_ = os.MkdirAll(filepath.Join(repo, "daily"), 0o755)
 		_ = os.MkdirAll(filepath.Join(repo, "notes", "sub"), 0o755)
 		_ = os.MkdirAll(filepath.Join(repo, "inbox"), 0o755)
@@ -134,7 +147,6 @@ func TestCLI_JSONContract(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(repo, "daily", "2026-12-01.md"), []byte("- [ ] Vieja\n"), 0o644)
 		_ = os.WriteFile(filepath.Join(repo, "daily", "2026-12-15.md"), []byte("Ver [[arch]].\n- [ ] Activa\n"), 0o644)
 
-		var out, errBuf bytes.Buffer
 		if err := run([]string{"snapshot", "--dir", repo}, &out, &errBuf); err != nil {
 			t.Fatalf("snapshot: %v", err)
 		}
@@ -162,6 +174,10 @@ func TestCLI_JSONContract(t *testing.T) {
 	t.Run("new_with_folder_and_move_json", func(t *testing.T) {
 		repo := t.TempDir()
 		var out, errBuf bytes.Buffer
+		if err := run([]string{"init", "--dir", repo}, &out, &errBuf); err != nil {
+			t.Fatalf("init: %v", err)
+		}
+		out.Reset()
 		if err := run([]string{"new", "--dir", repo, "--folder", "inbox", "--json", "Borrador"}, &out, &errBuf); err != nil {
 			t.Fatalf("new --folder: %v", err)
 		}

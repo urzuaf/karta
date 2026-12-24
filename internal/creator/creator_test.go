@@ -23,16 +23,36 @@ func writeFile(t *testing.T, root, rel, content string) {
 }
 
 func TestLoadConfig(t *testing.T) {
-	t.Run("defaults_when_missing", func(t *testing.T) {
+	t.Run("empty_when_missing", func(t *testing.T) {
 		cfg, err := LoadConfig(t.TempDir())
 		if err != nil {
 			t.Fatalf("expected no error, got %v", err)
 		}
+		if len(cfg.Types) != 0 {
+			t.Errorf("expected empty Types when config missing, got %+v", cfg.Types)
+		}
+	})
+
+	t.Run("init_config_creates_starter_without_overwriting", func(t *testing.T) {
+		root := t.TempDir()
+		path, created, err := InitConfig(root)
+		if err != nil || !created {
+			t.Fatalf("InitConfig first call = (%q, %v, %v)", path, created, err)
+		}
+		cfg, err := LoadConfig(root)
+		if err != nil {
+			t.Fatalf("LoadConfig after init: %v", err)
+		}
 		if _, ok := cfg.Types["note"]; !ok {
-			t.Errorf("expected default 'note' type")
+			t.Errorf("expected starter 'note' type")
 		}
 		if daily, ok := cfg.Types["daily"]; !ok || !daily.InheritLast {
-			t.Errorf("expected default 'daily' type with inherit_last=true, got %+v", daily)
+			t.Errorf("expected starter 'daily' type with inherit_last=true")
+		}
+
+		_, createdAgain, err := InitConfig(root)
+		if err != nil || createdAgain {
+			t.Errorf("InitConfig second call = (%v, %v), want (false, nil)", createdAgain, err)
 		}
 	})
 
@@ -67,9 +87,29 @@ types:
 func TestCreate(t *testing.T) {
 	day := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 
-	t.Run("default_template_and_extra_tags", func(t *testing.T) {
+	initStarter := func(t *testing.T, root string) Config {
+		t.Helper()
+		if _, _, err := InitConfig(root); err != nil {
+			t.Fatalf("InitConfig: %v", err)
+		}
+		cfg, err := LoadConfig(root)
+		if err != nil {
+			t.Fatalf("LoadConfig: %v", err)
+		}
+		return cfg
+	}
+
+	t.Run("fails_when_no_types_configured", func(t *testing.T) {
 		root := t.TempDir()
 		cfg, _ := LoadConfig(root)
+		if _, err := Create(root, cfg, CreateOptions{Type: "note", Title: "Hola", Date: day}); err == nil {
+			t.Fatalf("expected error when no types are configured")
+		}
+	})
+
+	t.Run("default_template_and_extra_tags", func(t *testing.T) {
+		root := t.TempDir()
+		cfg := initStarter(t, root)
 
 		res, err := Create(root, cfg, CreateOptions{
 			Type:  "note",
@@ -143,7 +183,7 @@ types:
 		writeFile(t, root, "daily/2026-12-20.md", "---\ntitle: \"2026-12-20\"\ndate: \"2026-12-20\"\ntags: [daily]\n---\n\n## Pendientes\n- [ ] Viejo\n")
 		writeFile(t, root, "daily/2026-12-22.md", "---\ntitle: \"2026-12-22\"\ndate: \"2026-12-22\"\ntags: [daily]\n---\n\n## Pendientes\n- [ ] Revisar PR\n- [x] Hecho\n")
 
-		cfg, _ := LoadConfig(root)
+		cfg := initStarter(t, root)
 		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
 		if err != nil {
 			t.Fatalf("Create: %v", err)
@@ -169,7 +209,7 @@ types:
 		root := t.TempDir()
 		writeFile(t, root, "daily/2026-12-22.md", "## Notas\n- Apunte suelto\n")
 
-		cfg, _ := LoadConfig(root)
+		cfg := initStarter(t, root)
 		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
 		if err != nil {
 			t.Fatalf("Create: %v", err)
@@ -186,7 +226,7 @@ types:
 
 	t.Run("inherit_last_empty_dir_falls_back_to_template", func(t *testing.T) {
 		root := t.TempDir()
-		cfg, _ := LoadConfig(root)
+		cfg := initStarter(t, root)
 		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
 		if err != nil {
 			t.Fatalf("Create: %v", err)
@@ -201,7 +241,7 @@ types:
 		root := t.TempDir()
 		writeFile(t, root, "daily/2026-12-23.md", "Contenido ya existente")
 
-		cfg, _ := LoadConfig(root)
+		cfg := initStarter(t, root)
 		res, err := Create(root, cfg, CreateOptions{Type: "daily", Date: day})
 		if err != nil {
 			t.Fatalf("Create: %v", err)
@@ -217,7 +257,7 @@ types:
 
 	t.Run("unknown_type_returns_error", func(t *testing.T) {
 		root := t.TempDir()
-		cfg, _ := LoadConfig(root)
+		cfg := initStarter(t, root)
 		if _, err := Create(root, cfg, CreateOptions{Type: "unknown"}); err == nil {
 			t.Fatalf("expected error for unknown type, got nil")
 		}
@@ -225,7 +265,7 @@ types:
 
 	t.Run("custom_dir_override_and_traversal_rejected", func(t *testing.T) {
 		root := t.TempDir()
-		cfg, _ := LoadConfig(root)
+		cfg := initStarter(t, root)
 
 		res, err := Create(root, cfg, CreateOptions{Type: "note", Title: "Sub Nota", Dir: "projects/alpha", Date: day})
 		if err != nil {

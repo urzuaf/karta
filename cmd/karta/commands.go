@@ -21,6 +21,7 @@ Usage:
   karta <command> [flags] [args]
 
 Commands:
+  init       Create starter .karta/config.yaml in the notebook
   list       List notes (filter with --tag, --entity)
   search     Search notes by name, title, and content
   backlinks  List notes linking to a target note
@@ -51,6 +52,8 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) erro
 	}
 
 	switch args[0] {
+	case "init":
+		return cmdInit(args[1:], stdout, stderr)
 	case "list":
 		return cmdList(args[1:], stdout, stderr)
 	case "search":
@@ -80,6 +83,22 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) erro
 	default:
 		return fmt.Errorf("unknown command %q (run 'karta help')", args[0])
 	}
+}
+
+func cmdInit(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("init", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	path, created, err := creator.InitConfig(*dir)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(stdout, map[string]any{"path": path, "created": created})
+	}
+	fmt.Fprintln(stdout, path)
+	return nil
 }
 
 func cmdList(args []string, stdout, stderr io.Writer) error {
