@@ -2,6 +2,7 @@ import Foundation
 
 struct Snapshot: Codable, Sendable {
     var notes: [Note]
+    var dirs: [String]
     var tags: [String]
     var entities: [String]
     var tasks: [TaskItem]
@@ -10,12 +11,43 @@ struct Snapshot: Codable, Sendable {
 
     static let empty = Snapshot(
         notes: [],
+        dirs: [],
         tags: [],
         entities: [],
         tasks: [],
         backlinks: [:],
         types: ["daily", "note"]
     )
+}
+
+struct FolderNode: Identifiable, Hashable, Sendable {
+    var id: String { path }
+    let name: String
+    let path: String
+    var children: [FolderNode]?
+
+    static func buildTree(from dirs: [String]) -> [FolderNode] {
+        var childMap: [String: [String]] = [:]
+        var roots: [String] = []
+        let sorted = dirs.sorted()
+
+        for dir in sorted {
+            let parent = (dir as NSString).deletingLastPathComponent
+            if parent.isEmpty || parent == "." {
+                roots.append(dir)
+            } else {
+                childMap[parent, default: []].append(dir)
+            }
+        }
+
+        func makeNode(_ path: String) -> FolderNode {
+            let name = (path as NSString).lastPathComponent
+            let kids = (childMap[path] ?? []).map(makeNode)
+            return FolderNode(name: name, path: path, children: kids.isEmpty ? nil : kids)
+        }
+
+        return roots.map(makeNode)
+    }
 }
 
 struct Note: Codable, Identifiable, Hashable, Sendable {

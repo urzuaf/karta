@@ -5,6 +5,7 @@ import Observation
 enum SidebarFilter: Hashable {
     case all
     case tasks
+    case folder(String)
     case tag(String)
     case entity(String)
 }
@@ -13,9 +14,13 @@ enum SidebarFilter: Hashable {
 @Observable
 final class NotebookStore {
     private static let dirKey = "karta.notebookDir"
+    private static let autoSaveKey = "karta.autoSaveOnSwitch"
     private let cli = KartaCLI()
 
     var notebookDir: String
+    var autoSaveOnSwitch: Bool {
+        didSet { UserDefaults.standard.set(autoSaveOnSwitch, forKey: Self.autoSaveKey) }
+    }
     var snapshot: Snapshot = .empty
     var filter: SidebarFilter = .all
     var searchQuery: String = ""
@@ -34,10 +39,18 @@ final class NotebookStore {
         return snapshot.notes.first { $0.path == selectedPath }
     }
 
+    var folderTree: [FolderNode] {
+        FolderNode.buildTree(from: snapshot.dirs)
+    }
+
     var filteredNotes: [Note] {
         switch filter {
         case .all, .tasks:
             return snapshot.notes
+        case .folder(let dir):
+            return snapshot.notes.filter {
+                ($0.path as NSString).deletingLastPathComponent == dir
+            }
         case .tag(let tag):
             return snapshot.notes.filter { ($0.tags ?? []).contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
         case .entity(let entity):
@@ -52,9 +65,11 @@ final class NotebookStore {
     }
 
     init() {
-        let stored = UserDefaults.standard.string(forKey: Self.dirKey) ?? ""
+        let defaults = UserDefaults.standard
+        let stored = defaults.string(forKey: Self.dirKey) ?? ""
         let envDir = ProcessInfo.processInfo.environment["KARTA_DIR"] ?? ""
         self.notebookDir = stored.isEmpty ? envDir : stored
+        self.autoSaveOnSwitch = defaults.object(forKey: Self.autoSaveKey) as? Bool ?? true
     }
 
     func chooseFolder() {
@@ -103,6 +118,14 @@ final class NotebookStore {
     }
 
     func selectNote(path: String) {
+        if autoSaveOnSwitch, isDirty, let current = selectedPath, current != path {
+            let currentURL = URL(fileURLWithPath: notebookDir).appendingPathComponent(current)
+            if (try? editorText.write(to: currentURL, atomically: true, encoding: .utf8)) != nil {
+                savedText = editorText
+                Task { await refresh() }
+            }
+        }
+
         selectedPath = path
         let url = URL(fileURLWithPath: notebookDir).appendingPathComponent(path)
         do {

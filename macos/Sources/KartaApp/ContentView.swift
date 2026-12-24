@@ -48,19 +48,7 @@ struct ContentView: View {
 
     private var sidebar: some View {
         List(selection: $store.filter) {
-            Section("Notebook") {
-                Button {
-                    store.chooseFolder()
-                } label: {
-                    Label(
-                        store.notebookDir.isEmpty
-                            ? "Elegir carpeta..."
-                            : URL(fileURLWithPath: store.notebookDir).lastPathComponent,
-                        systemImage: "folder"
-                    )
-                }
-                .buttonStyle(.plain)
-
+            Section {
                 Label("Todas las notas", systemImage: "doc.text")
                     .badge(store.snapshot.notes.count)
                     .tag(SidebarFilter.all)
@@ -68,6 +56,15 @@ struct ContentView: View {
                 Label("Tareas pendientes", systemImage: "checklist")
                     .badge(store.snapshot.tasks.count)
                     .tag(SidebarFilter.tasks)
+            }
+
+            if !store.folderTree.isEmpty {
+                Section("Carpetas") {
+                    OutlineGroup(store.folderTree, children: \.children) { node in
+                        Label(node.name, systemImage: "folder")
+                            .tag(SidebarFilter.folder(node.path))
+                    }
+                }
             }
 
             if !store.snapshot.tags.isEmpty {
@@ -160,16 +157,15 @@ struct ContentView: View {
                         HStack(spacing: 6) {
                             Text(note.title).font(.title3.bold())
                             if store.isDirty {
-                                Circle().fill(.orange).frame(width: 8, height: 8)
+                                Circle()
+                                    .fill(.orange)
+                                    .frame(width: 8, height: 8)
+                                    .help("Cambios sin guardar (⌘S)")
                             }
                         }
                         Text(note.path).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Guardar") {
-                        Task { await store.saveCurrentNote() }
-                    }
-                    .disabled(!store.isDirty)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
@@ -201,13 +197,21 @@ struct ContentView: View {
                 }
             }
         } else {
-            ContentUnavailableView(
-                store.notebookDir.isEmpty ? "Elige una carpeta de notas" : "Selecciona una nota",
-                systemImage: "doc.text",
-                description: Text(store.notebookDir.isEmpty
-                    ? "Usa 'Elegir carpeta...' en la barra lateral para abrir tu repositorio Markdown."
+            ContentUnavailableView {
+                Label(
+                    store.notebookDir.isEmpty ? "Abre un notebook" : "Selecciona una nota",
+                    systemImage: "doc.text"
+                )
+            } description: {
+                Text(store.notebookDir.isEmpty
+                    ? "Elige una carpeta de archivos Markdown (⌘O) para comenzar."
                     : "Elige una nota de la lista o crea una nueva con ⌘N / ⌘D.")
-            )
+            } actions: {
+                if store.notebookDir.isEmpty {
+                    Button("Abrir notebook…") { store.chooseFolder() }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
         }
     }
 }
@@ -254,5 +258,27 @@ private struct NewNoteSheet: View {
         let chosenTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         store.showNewNoteSheet = false
         Task { await store.createNote(type: chosenType, title: chosenTitle) }
+    }
+}
+
+struct SettingsView: View {
+    @Bindable var store: NotebookStore
+
+    var body: some View {
+        Form {
+            LabeledContent("Carpeta de notas") {
+                HStack {
+                    Text(store.notebookDir.isEmpty ? "Sin seleccionar" : store.notebookDir)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Button("Cambiar…") { store.chooseFolder() }
+                }
+            }
+
+            Toggle("Autoguardar al cambiar de nota", isOn: $store.autoSaveOnSwitch)
+        }
+        .formStyle(.grouped)
+        .frame(width: 460, height: 150)
     }
 }

@@ -17,6 +17,11 @@ struct KartaApp: App {
         }
         .commands {
             CommandGroup(replacing: .newItem) {
+                Button("Abrir notebook…") { store.chooseFolder() }
+                    .keyboardShortcut("o", modifiers: .command)
+
+                Divider()
+
                 Button("Nueva nota") { store.showNewNoteSheet = true }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(store.notebookDir.isEmpty)
@@ -41,6 +46,10 @@ struct KartaApp: App {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(store.notebookDir.isEmpty)
             }
+        }
+
+        Settings {
+            SettingsView(store: store)
         }
     }
 }
