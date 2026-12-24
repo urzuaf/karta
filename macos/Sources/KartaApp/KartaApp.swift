@@ -40,6 +40,16 @@ struct KartaApp: App {
                 .disabled(!store.isDirty)
             }
             CommandGroup(after: .toolbar) {
+                Button("Atrás") { store.goBack() }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .disabled(!store.canGoBack)
+
+                Button("Adelante") { store.goForward() }
+                    .keyboardShortcut("]", modifiers: .command)
+                    .disabled(!store.canGoForward)
+
+                Divider()
+
                 Button(store.isPreviewMode ? "Modo edición" : "Vista previa") {
                     Task { await store.togglePreview() }
                 }

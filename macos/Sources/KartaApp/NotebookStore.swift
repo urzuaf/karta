@@ -40,6 +40,11 @@ final class NotebookStore {
         didSet { UserDefaults.standard.set(isPreviewMode, forKey: Self.previewModeKey) }
     }
     var previewHTML = ""
+    var backStack: [String] = []
+    var forwardStack: [String] = []
+
+    var canGoBack: Bool { !backStack.isEmpty }
+    var canGoForward: Bool { !forwardStack.isEmpty }
 
     var isDirty: Bool { selectedPath != nil && editorText != savedText }
 
@@ -115,6 +120,8 @@ final class NotebookStore {
         selectedPath = nil
         editorText = ""
         savedText = ""
+        backStack = []
+        forwardStack = []
         startWatching()
         Task { await refresh() }
     }
@@ -182,7 +189,12 @@ final class NotebookStore {
         }
     }
 
-    func selectNote(path: String) {
+    func selectNote(path: String, recordHistory: Bool = true) {
+        if recordHistory, let current = selectedPath, current != path {
+            backStack.append(current)
+            forwardStack.removeAll()
+        }
+
         if autoSaveOnSwitch, isDirty, let current = selectedPath, current != path {
             let currentURL = URL(fileURLWithPath: notebookDir).appendingPathComponent(current)
             if (try? editorText.write(to: currentURL, atomically: true, encoding: .utf8)) != nil {
@@ -204,6 +216,22 @@ final class NotebookStore {
         } catch {
             errorMessage = "No se pudo leer \(path): \(error.localizedDescription)"
         }
+    }
+
+    func goBack() {
+        guard let prev = backStack.popLast() else { return }
+        if let current = selectedPath {
+            forwardStack.append(current)
+        }
+        selectNote(path: prev, recordHistory: false)
+    }
+
+    func goForward() {
+        guard let next = forwardStack.popLast() else { return }
+        if let current = selectedPath {
+            backStack.append(current)
+        }
+        selectNote(path: next, recordHistory: false)
     }
 
     func togglePreview() async {

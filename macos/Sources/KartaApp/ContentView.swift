@@ -17,6 +17,22 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup {
                 Button {
+                    store.goBack()
+                } label: {
+                    Label("Atrás", systemImage: "chevron.left")
+                }
+                .help("Nota anterior (⌘[)")
+                .disabled(!store.canGoBack)
+
+                Button {
+                    store.goForward()
+                } label: {
+                    Label("Adelante", systemImage: "chevron.right")
+                }
+                .help("Nota siguiente (⌘])")
+                .disabled(!store.canGoForward)
+
+                Button {
                     Task { await store.openDaily() }
                 } label: {
                     Label("Daily", systemImage: "calendar")
