@@ -38,6 +38,7 @@ final class NotebookStore {
     var showNewNoteSheet = false
     var newNoteFolder = ""
     var pendingDeleteNote: Note?
+    var typeDefinitions: [TypeDefinition] = []
     var isPreviewMode: Bool {
         didSet { UserDefaults.standard.set(isPreviewMode, forKey: Self.previewModeKey) }
     }
@@ -391,6 +392,51 @@ final class NotebookStore {
                     }
                 }
             }
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadTypes() async {
+        guard !notebookDir.isEmpty else {
+            typeDefinitions = []
+            return
+        }
+        do {
+            typeDefinitions = try await cli.listTypes(dir: notebookDir)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func initStarterConfig() async {
+        guard !notebookDir.isEmpty else { return }
+        do {
+            try await cli.initConfig(dir: notebookDir)
+            await loadTypes()
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func saveType(_ def: TypeDefinition) async {
+        guard !notebookDir.isEmpty else { return }
+        do {
+            _ = try await cli.saveType(dir: notebookDir, type: def)
+            await loadTypes()
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func deleteType(name: String) async {
+        guard !notebookDir.isEmpty else { return }
+        do {
+            try await cli.deleteType(dir: notebookDir, name: name)
+            await loadTypes()
             await refresh()
         } catch {
             errorMessage = error.localizedDescription

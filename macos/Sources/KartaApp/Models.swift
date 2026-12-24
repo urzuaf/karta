@@ -116,3 +116,21 @@ struct MoveResult: Codable, Sendable {
         case fullPath = "full_path"
     }
 }
+
+struct TypeDefinition: Codable, Identifiable, Hashable, Sendable {
+    var id: String { name }
+    var name: String
+    var dir: String
+    var filename: String
+    var template: String?
+    var templateContent: String?
+    var inheritLast: Bool
+    var tags: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case name, dir, filename, template
+        case templateContent = "template_content"
+        case inheritLast = "inherit_last"
+        case tags
+    }
+}

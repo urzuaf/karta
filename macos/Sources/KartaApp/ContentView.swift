@@ -432,28 +432,6 @@ private struct NewNoteSheet: View {
     }
 }
 
-struct SettingsView: View {
-    @Bindable var store: NotebookStore
-
-    var body: some View {
-        Form {
-            LabeledContent("Carpeta de notas") {
-                HStack {
-                    Text(store.notebookDir.isEmpty ? "Sin seleccionar" : store.notebookDir)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Button("Cambiar…") { store.chooseFolder() }
-                }
-            }
-
-            Toggle("Autoguardar al cambiar de nota", isOn: $store.autoSaveOnSwitch)
-        }
-        .formStyle(.grouped)
-        .frame(width: 460, height: 150)
-    }
-}
-
 private struct NoteRowView: View {
     let note: Note
     let isSelected: Bool

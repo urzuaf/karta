@@ -38,6 +38,30 @@ struct KartaCLI: Sendable {
         let _: [String: String] = try await runJSON(["delete", "--dir", dir, "--json", path])
     }
 
+    func initConfig(dir: String) async throws {
+        let bin = try resolveBinary()
+        _ = try await Task.detached(priority: .userInitiated) {
+            try Self.exec(binary: bin, args: ["init", "--dir", dir], stdin: nil)
+        }.value
+    }
+
+    func listTypes(dir: String) async throws -> [TypeDefinition] {
+        try await runJSON(["types", "--dir", dir, "--json"])
+    }
+
+    func saveType(dir: String, type: TypeDefinition) async throws -> TypeDefinition {
+        let bin = try resolveBinary()
+        let payload = try JSONEncoder().encode(type)
+        let data = try await Task.detached(priority: .userInitiated) {
+            try Self.exec(binary: bin, args: ["type", "save", "--dir", dir], stdin: payload)
+        }.value
+        return try JSONDecoder().decode(TypeDefinition.self, from: data)
+    }
+
+    func deleteType(dir: String, name: String) async throws {
+        let _: [String: String] = try await runJSON(["type", "delete", "--dir", dir, "--json", name])
+    }
+
     func daily(dir: String) async throws -> CreateResult {
         try await runJSON(["daily", "--dir", dir, "--json"])
     }
