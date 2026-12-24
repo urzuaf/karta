@@ -36,6 +36,7 @@ final class NotebookStore {
     var isLoading = false
     var showNewNoteSheet = false
     var newNoteFolder = ""
+    var pendingDeleteNote: Note?
     var isPreviewMode: Bool {
         didSet { UserDefaults.standard.set(isPreviewMode, forKey: Self.previewModeKey) }
     }
@@ -348,6 +349,25 @@ final class NotebookStore {
             if wasSelected {
                 selectNote(path: res.newPath)
             }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func confirmDelete() async {
+        guard let note = pendingDeleteNote, !notebookDir.isEmpty else { return }
+        pendingDeleteNote = nil
+        do {
+            try await cli.delete(dir: notebookDir, path: note.path)
+            backStack.removeAll { $0 == note.path }
+            forwardStack.removeAll { $0 == note.path }
+            if selectedPath == note.path {
+                selectedPath = nil
+                editorText = ""
+                savedText = ""
+                previewHTML = ""
+            }
+            await refresh()
         } catch {
             errorMessage = error.localizedDescription
         }

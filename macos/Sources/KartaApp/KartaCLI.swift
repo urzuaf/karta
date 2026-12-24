@@ -34,6 +34,10 @@ struct KartaCLI: Sendable {
         try await runJSON(["move", "--dir", dir, "--json", src, destDir])
     }
 
+    func delete(dir: String, path: String) async throws {
+        let _: [String: String] = try await runJSON(["delete", "--dir", dir, "--json", path])
+    }
+
     func daily(dir: String) async throws -> CreateResult {
         try await runJSON(["daily", "--dir", dir, "--json"])
     }

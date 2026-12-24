@@ -66,6 +66,21 @@ struct ContentView: View {
         .sheet(isPresented: $store.showNewNoteSheet) {
             NewNoteSheet(store: store)
         }
+        .alert(
+            "¿Eliminar nota?",
+            isPresented: Binding(
+                get: { store.pendingDeleteNote != nil },
+                set: { if !$0 { store.pendingDeleteNote = nil } }
+            ),
+            presenting: store.pendingDeleteNote
+        ) { _ in
+            Button("Cancelar", role: .cancel) { store.pendingDeleteNote = nil }
+            Button("Eliminar", role: .destructive) {
+                Task { await store.confirmDelete() }
+            }
+        } message: { note in
+            Text("Se eliminará permanentemente \"\(note.title)\" (\(note.path)).")
+        }
         .task {
             await store.refresh()
         }
@@ -178,6 +193,10 @@ struct ContentView: View {
                                                 }
                                             }
                                         }
+                                    }
+                                    Divider()
+                                    Button("Eliminar nota…", role: .destructive) {
+                                        store.pendingDeleteNote = note
                                     }
                                 }
                             Divider().opacity(0.35).padding(.leading, 12)

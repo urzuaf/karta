@@ -38,6 +38,14 @@ struct KartaApp: App {
                 }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!store.isDirty)
+
+                Divider()
+
+                Button("Eliminar nota…") {
+                    store.pendingDeleteNote = store.selectedNote
+                }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(store.selectedNote == nil)
             }
             CommandGroup(after: .toolbar) {
                 Button("Atrás") { store.goBack() }
