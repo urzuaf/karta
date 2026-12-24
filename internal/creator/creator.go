@@ -156,6 +156,25 @@ func Move(root, srcRel, destDir string) (MoveResult, error) {
 	return MoveResult{OldPath: oldRel, NewPath: newRel, FullPath: destFull}, nil
 }
 
+// Delete removes a single note file inside root.
+func Delete(root, relPath string) (string, error) {
+	rel, full, err := safeJoin(root, relPath)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(full)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() {
+		return "", fmt.Errorf("target %q is a directory", rel)
+	}
+	if err := os.Remove(full); err != nil {
+		return "", err
+	}
+	return rel, nil
+}
+
 func safeJoin(root, rel string) (string, string, error) {
 	if filepath.IsAbs(rel) {
 		return "", "", fmt.Errorf("path %q must be relative to notebook", rel)

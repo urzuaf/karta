@@ -277,3 +277,36 @@ func TestMove(t *testing.T) {
 		}
 	})
 }
+
+func TestDelete(t *testing.T) {
+	t.Run("deletes_existing_note", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, "notes/bye.md", "# Bye\n")
+
+		deleted, err := Delete(root, "notes/bye.md")
+		if err != nil {
+			t.Fatalf("Delete: %v", err)
+		}
+		if deleted != "notes/bye.md" {
+			t.Errorf("deleted = %q, want notes/bye.md", deleted)
+		}
+		if _, err := os.Stat(filepath.Join(root, "notes", "bye.md")); !os.IsNotExist(err) {
+			t.Errorf("file still exists after Delete")
+		}
+	})
+
+	t.Run("rejects_directory_missing_and_traversal", func(t *testing.T) {
+		root := t.TempDir()
+		_ = os.MkdirAll(filepath.Join(root, "notes"), 0o755)
+
+		if _, err := Delete(root, "notes"); err == nil {
+			t.Errorf("expected error deleting directory")
+		}
+		if _, err := Delete(root, "notes/missing.md"); err == nil {
+			t.Errorf("expected error deleting missing file")
+		}
+		if _, err := Delete(root, "../outside.md"); err == nil {
+			t.Errorf("expected error for path traversal")
+		}
+	})
+}

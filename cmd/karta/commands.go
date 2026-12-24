@@ -30,6 +30,7 @@ Commands:
   entities   List all unique @entities
   new        Create a new note (--type, --tag, --folder)
   move       Move a note to another folder (<src> <dest-dir>)
+  delete     Delete a note (<path>)
   daily      Create or open today's daily note
   render     Render Markdown (file or stdin) to GFM HTML
   snapshot   Output full notebook state as JSON
@@ -68,6 +69,8 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) erro
 		return cmdNew(args[1:], stdout, stderr, "")
 	case "move":
 		return cmdMove(args[1:], stdout, stderr)
+	case "delete":
+		return cmdDelete(args[1:], stdout, stderr)
 	case "daily":
 		return cmdNew(args[1:], stdout, stderr, "daily")
 	case "render":
@@ -301,6 +304,26 @@ func cmdMove(args []string, stdout, stderr io.Writer) error {
 		return writeJSON(stdout, res)
 	}
 	fmt.Fprintln(stdout, res.NewPath)
+	return nil
+}
+
+func cmdDelete(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("delete", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: karta delete [flags] <path>")
+	}
+
+	deleted, err := creator.Delete(*dir, fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(stdout, map[string]string{"deleted": deleted})
+	}
+	fmt.Fprintln(stdout, deleted)
 	return nil
 }
 

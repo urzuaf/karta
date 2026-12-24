@@ -184,6 +184,18 @@ func TestCLI_JSONContract(t *testing.T) {
 		if moved.OldPath != created.Path || !strings.HasPrefix(moved.NewPath, "archive/") {
 			t.Errorf("unexpected move result: %+v", moved)
 		}
+
+		out.Reset()
+		if err := run([]string{"delete", "--dir", repo, "--json", moved.NewPath}, &out, &errBuf); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		var del map[string]string
+		if err := json.Unmarshal(out.Bytes(), &del); err != nil {
+			t.Fatalf("unmarshal delete: %v", err)
+		}
+		if del["deleted"] != moved.NewPath {
+			t.Errorf("deleted = %q, want %q", del["deleted"], moved.NewPath)
+		}
 	})
 
 	t.Run("unknown_command_returns_error", func(t *testing.T) {
