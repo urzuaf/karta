@@ -44,10 +44,18 @@ struct KartaApp: App {
                 Button("Eliminar nota…") {
                     store.pendingDeleteNote = store.selectedNote
                 }
-                .keyboardShortcut(.delete, modifiers: .command)
+                .keyboardShortcut(.delete, modifiers: [.command, .shift])
                 .disabled(store.selectedNote == nil)
             }
             CommandGroup(after: .toolbar) {
+                Button("Buscar en el notebook") {
+                    store.isSearchPresented = true
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(store.notebookDir.isEmpty)
+
+                Divider()
+
                 Button("Atrás") { store.goBack() }
                     .keyboardShortcut("[", modifiers: .command)
                     .disabled(!store.canGoBack)

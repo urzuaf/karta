@@ -33,6 +33,23 @@ final class EditorBridge {
             tv.setSelectedRange(NSRange(location: cursor, length: 0))
         }
     }
+
+    func scrollToLine(_ lineNumber: Int) {
+        guard let tv = textView, lineNumber >= 1 else { return }
+        let ns = tv.string as NSString
+        var currentLine = 1
+        var index = 0
+        while index < ns.length && currentLine < lineNumber {
+            let lineRange = ns.lineRange(for: NSRange(location: index, length: 0))
+            index = NSMaxRange(lineRange)
+            currentLine += 1
+        }
+        guard index <= ns.length else { return }
+        let targetRange = ns.lineRange(for: NSRange(location: min(index, ns.length), length: 0))
+        tv.scrollRangeToVisible(targetRange)
+        tv.setSelectedRange(targetRange)
+        tv.showFindIndicator(for: targetRange)
+    }
 }
 
 struct MarkdownEditor: NSViewRepresentable {

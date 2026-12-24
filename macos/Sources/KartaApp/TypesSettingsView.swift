@@ -85,23 +85,13 @@ private struct TypesSettingsView: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     if store.typeDefinitions.isEmpty && name.isEmpty {
-                        HStack {
-                            Text("Sin .karta/config.yaml todavía.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Button("Inicializar base (note + daily)") {
-                                Task {
-                                    await store.initStarterConfig()
-                                    selectedName = store.typeDefinitions.first?.name
-                                    syncForm()
-                                }
-                            }
-                            .controlSize(.small)
-                        }
-                        .padding(8)
-                        .background(Color.primary.opacity(0.05))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        Text("Aún no tienes tipos de nota. Completa el formulario y pulsa Guardar tipo (o usa +) para crear el primero.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.primary.opacity(0.05))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
 
                     Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {

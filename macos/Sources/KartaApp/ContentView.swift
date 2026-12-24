@@ -158,18 +158,23 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                 }
             } else if store.filter == .tasks {
-                List(store.snapshot.tasks) { task in
-                    Button {
-                        store.selectNote(path: task.notePath)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(task.text).font(.body)
-                            Text("\(task.noteTitle) · L\(task.line)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(store.snapshot.tasks) { task in
+                            let isSelected = store.selectedTaskID == task.id
+                            VStack(spacing: 0) {
+                                TaskRowView(task: task, isSelected: isSelected)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        withAnimation(.easeInOut(duration: 0.16)) {
+                                            store.openTask(task)
+                                        }
+                                    }
+                                Divider().opacity(0.35).padding(.leading, 12)
+                            }
                         }
                     }
-                    .buttonStyle(.plain)
                 }
             } else {
                 ScrollView {
@@ -211,9 +216,20 @@ struct ContentView: View {
                 }
             }
         }
-        .searchable(text: $store.searchQuery, prompt: "Buscar por nombre o contenido")
+        .searchable(
+            text: $store.searchQuery,
+            isPresented: $store.isSearchPresented,
+            prompt: "Buscar por nombre o contenido (⇧⌘F)"
+        )
         .onChange(of: store.searchQuery) { _, _ in
             Task { await store.runSearch() }
+        }
+        .onChange(of: store.pendingScrollLine) { _, line in
+            guard let line, !store.isPreviewMode else { return }
+            DispatchQueue.main.async {
+                editorBridge.scrollToLine(line)
+                store.pendingScrollLine = nil
+            }
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
     }
@@ -389,7 +405,7 @@ private struct NewNoteSheet: View {
             Text("Nueva nota").font(.headline)
 
             if store.snapshot.types.isEmpty {
-                Text("No hay tipos configurados en .karta/config.yaml. Ejecuta 'karta init' en tu carpeta de notas para crear una configuración inicial.")
+                Text("Aún no tienes tipos de nota configurados. Abre Ajustes (⌘,) → Tipos y Plantillas para crear el primero.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
@@ -443,6 +459,41 @@ private struct NewNoteSheet: View {
         let chosenTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         store.showNewNoteSheet = false
         Task { await store.createNote(type: chosenType, title: chosenTitle, folder: chosenFolder) }
+    }
+}
+
+private struct TaskRowView: View {
+    let task: TaskItem
+    let isSelected: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(task.text)
+                .font(.body)
+                .lineLimit(2)
+            Text("\(task.noteTitle) · L\(task.line)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isSelected {
+                HStack(spacing: 0) {
+                    Rectangle()
+                        .fill(Color.accentColor)
+                        .frame(width: 4)
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.07))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
     }
 }
 

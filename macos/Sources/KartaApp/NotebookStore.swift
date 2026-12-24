@@ -30,7 +30,10 @@ final class NotebookStore {
     var filter: SidebarFilter = .all
     var searchQuery: String = ""
     var searchResults: [SearchMatch] = []
+    var isSearchPresented = false
     var selectedPath: String?
+    var selectedTaskID: String?
+    var pendingScrollLine: Int?
     var editorText: String = ""
     var savedText: String = ""
     var errorMessage: String?
@@ -220,6 +223,14 @@ final class NotebookStore {
         } catch {
             errorMessage = "No se pudo leer \(path): \(error.localizedDescription)"
         }
+    }
+
+    func openTask(_ task: TaskItem) {
+        selectedTaskID = task.id
+        if selectedPath != task.notePath {
+            selectNote(path: task.notePath)
+        }
+        pendingScrollLine = task.line
     }
 
     func goBack() {
