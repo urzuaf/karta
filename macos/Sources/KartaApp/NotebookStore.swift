@@ -64,7 +64,8 @@ final class NotebookStore {
             return snapshot.notes
         case .folder(let dir):
             return snapshot.notes.filter {
-                ($0.path as NSString).deletingLastPathComponent == dir
+                let parent = ($0.path as NSString).deletingLastPathComponent
+                return parent == dir || parent.hasPrefix(dir + "/")
             }
         case .tag(let tag):
             return snapshot.notes.filter { ($0.tags ?? []).contains { $0.caseInsensitiveCompare(tag) == .orderedSame } }
