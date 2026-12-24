@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"karta/internal/creator"
@@ -29,6 +30,7 @@ Commands:
   entities   List all unique @entities
   new        Create a new note (--type, --tag)
   daily      Create or open today's daily note
+  snapshot   Output full notebook state as JSON
 
 Common flags:
   --dir <path>  Notebook directory (default: $KARTA_DIR or ".")
@@ -60,6 +62,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return cmdNew(args[1:], stdout, stderr, "")
 	case "daily":
 		return cmdNew(args[1:], stdout, stderr, "daily")
+	case "snapshot":
+		return cmdSnapshot(args[1:], stdout, stderr)
 	default:
 		return fmt.Errorf("unknown command %q (run 'karta help')", args[0])
 	}
@@ -171,11 +175,7 @@ func cmdTasks(args []string, stdout, stderr io.Writer) error {
 		if err != nil {
 			return err
 		}
-		for _, nt := range cfg.Types {
-			if nt.InheritLast && nt.Dir != "" {
-				latestDirs = append(latestDirs, nt.Dir)
-			}
-		}
+		latestDirs = inheritLastDirs(cfg)
 	}
 
 	tasks := idx.PendingTasks(latestDirs...)
@@ -270,6 +270,56 @@ func cmdNew(args []string, stdout, stderr io.Writer, forcedType string) error {
 	}
 	fmt.Fprintln(stdout, res.FullPath)
 	return nil
+}
+
+type snapshotPayload struct {
+	Notes     []notes.Note        `json:"notes"`
+	Tags      []string            `json:"tags"`
+	Entities  []string            `json:"entities"`
+	Tasks     []index.TaskItem    `json:"tasks"`
+	Backlinks map[string][]string `json:"backlinks"`
+	Types     []string            `json:"types"`
+}
+
+func cmdSnapshot(args []string, stdout, stderr io.Writer) error {
+	fs, dir, _ := newFlagSet("snapshot", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	idx, err := loadIndex(*dir, stderr)
+	if err != nil {
+		return err
+	}
+	cfg, err := creator.LoadConfig(*dir)
+	if err != nil {
+		return err
+	}
+
+	types := make([]string, 0, len(cfg.Types))
+	for name := range cfg.Types {
+		types = append(types, name)
+	}
+	slices.Sort(types)
+
+	return writeJSON(stdout, snapshotPayload{
+		Notes:     nonNil(idx.Notes),
+		Tags:      nonNil(idx.Tags()),
+		Entities:  nonNil(idx.Entities()),
+		Tasks:     nonNil(idx.PendingTasks(inheritLastDirs(cfg)...)),
+		Backlinks: idx.BacklinkPaths(),
+		Types:     types,
+	})
+}
+
+func inheritLastDirs(cfg creator.Config) []string {
+	var dirs []string
+	for _, nt := range cfg.Types {
+		if nt.InheritLast && nt.Dir != "" {
+			dirs = append(dirs, nt.Dir)
+		}
+	}
+	return dirs
 }
 
 func newFlagSet(name string, stderr io.Writer) (*flag.FlagSet, *string, *bool) {

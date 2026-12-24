@@ -83,6 +83,19 @@ func (idx *Index) Backlinks(target string) []notes.Note {
 	return idx.backlinks[path]
 }
 
+// BacklinkPaths returns a map of target note path to source note paths linking to it.
+func (idx *Index) BacklinkPaths() map[string][]string {
+	out := make(map[string][]string, len(idx.backlinks))
+	for target, sources := range idx.backlinks {
+		paths := make([]string, len(sources))
+		for i, s := range sources {
+			paths[i] = s.Path
+		}
+		out[target] = paths
+	}
+	return out
+}
+
 func (idx *Index) buildBacklinks() {
 	for _, note := range idx.Notes {
 		seen := make(map[string]bool)

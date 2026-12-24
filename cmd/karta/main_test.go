@@ -125,6 +125,36 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 	})
 
+	t.Run("snapshot_outputs_full_notebook_state", func(t *testing.T) {
+		repo := t.TempDir()
+		_ = os.MkdirAll(filepath.Join(repo, "daily"), 0o755)
+		_ = os.MkdirAll(filepath.Join(repo, "notes"), 0o755)
+		_ = os.WriteFile(filepath.Join(repo, "notes", "arch.md"), []byte("---\ntitle: Arch\ntags: [go]\n---\n\nHablé con @ana.\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(repo, "daily", "2026-12-01.md"), []byte("- [ ] Vieja\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(repo, "daily", "2026-12-15.md"), []byte("Ver [[arch]].\n- [ ] Activa\n"), 0o644)
+
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"snapshot", "--dir", repo}, &out, &errBuf); err != nil {
+			t.Fatalf("snapshot: %v", err)
+		}
+		var snap snapshotPayload
+		if err := json.Unmarshal(out.Bytes(), &snap); err != nil {
+			t.Fatalf("unmarshal snapshot: %v\n%s", err, out.String())
+		}
+		if len(snap.Notes) != 3 || len(snap.Tags) != 1 || len(snap.Entities) != 1 {
+			t.Errorf("unexpected snapshot counts: notes=%d tags=%v entities=%v", len(snap.Notes), snap.Tags, snap.Entities)
+		}
+		if len(snap.Tasks) != 1 || snap.Tasks[0].Text != "Activa" {
+			t.Errorf("tasks = %+v, want only Activa", snap.Tasks)
+		}
+		if bl := snap.Backlinks["notes/arch.md"]; len(bl) != 1 || bl[0] != "daily/2026-12-15.md" {
+			t.Errorf("backlinks = %+v, want notes/arch.md <- daily/2026-12-15.md", snap.Backlinks)
+		}
+		if len(snap.Types) != 2 || snap.Types[0] != "daily" || snap.Types[1] != "note" {
+			t.Errorf("types = %v, want [daily note]", snap.Types)
+		}
+	})
+
 	t.Run("unknown_command_returns_error", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		if err := run([]string{"nope"}, &out, &errBuf); err == nil {
