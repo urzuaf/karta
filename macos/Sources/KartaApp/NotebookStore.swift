@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import SwiftUI
 
 enum SidebarFilter: Hashable {
     case all
@@ -361,11 +362,14 @@ final class NotebookStore {
             try await cli.delete(dir: notebookDir, path: note.path)
             backStack.removeAll { $0 == note.path }
             forwardStack.removeAll { $0 == note.path }
-            if selectedPath == note.path {
-                selectedPath = nil
-                editorText = ""
-                savedText = ""
-                previewHTML = ""
+            withAnimation(.easeInOut(duration: 0.22)) {
+                snapshot.notes.removeAll { $0.path == note.path }
+                if selectedPath == note.path {
+                    selectedPath = nil
+                    editorText = ""
+                    savedText = ""
+                    previewHTML = ""
+                }
             }
             await refresh()
         } catch {

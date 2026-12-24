@@ -176,30 +176,36 @@ struct ContentView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(store.filteredNotes) { note in
                             let isSelected = store.selectedPath == note.path
-                            NoteRowView(note: note, isSelected: isSelected, selectionNS: selectionNS)
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
-                                        store.selectNote(path: note.path)
+                            VStack(spacing: 0) {
+                                NoteRowView(note: note, isSelected: isSelected, selectionNS: selectionNS)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
+                                            store.selectNote(path: note.path)
+                                        }
                                     }
-                                }
-                                .draggable(note.path)
-                                .contextMenu {
-                                    if !store.snapshot.dirs.isEmpty {
-                                        Menu("Mover a…") {
-                                            ForEach(store.snapshot.dirs, id: \.self) { dir in
-                                                Button(dir) {
-                                                    Task { await store.moveNote(path: note.path, toFolder: dir) }
+                                    .draggable(note.path)
+                                    .contextMenu {
+                                        if !store.snapshot.dirs.isEmpty {
+                                            Menu("Mover a…") {
+                                                ForEach(store.snapshot.dirs, id: \.self) { dir in
+                                                    Button(dir) {
+                                                        Task { await store.moveNote(path: note.path, toFolder: dir) }
+                                                    }
                                                 }
                                             }
                                         }
+                                        Divider()
+                                        Button("Eliminar nota…", role: .destructive) {
+                                            store.pendingDeleteNote = note
+                                        }
                                     }
-                                    Divider()
-                                    Button("Eliminar nota…", role: .destructive) {
-                                        store.pendingDeleteNote = note
-                                    }
-                                }
-                            Divider().opacity(0.35).padding(.leading, 12)
+                                Divider().opacity(0.35).padding(.leading, 12)
+                            }
+                            .transition(.asymmetric(
+                                insertion: .opacity,
+                                removal: .opacity.combined(with: .move(edge: .leading))
+                            ))
                         }
                     }
                 }
