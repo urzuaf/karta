@@ -214,6 +214,32 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 	})
 
+	t.Run("type_save_list_and_delete_json", func(t *testing.T) {
+		repo := t.TempDir()
+		var out, errBuf bytes.Buffer
+		payload := `{"name":"weekly","dir":"weekly","filename":"{{.Date}}.md","inherit_last":true,"template_content":"# Weekly\n","tags":["weekly"]}`
+		if err := runWithStdin([]string{"type", "save", "--dir", repo}, strings.NewReader(payload), &out, &errBuf); err != nil {
+			t.Fatalf("type save: %v", err)
+		}
+
+		out.Reset()
+		if err := run([]string{"types", "--dir", repo, "--json"}, &out, &errBuf); err != nil {
+			t.Fatalf("types: %v", err)
+		}
+		var defs []creator.TypeDefinition
+		if err := json.Unmarshal(out.Bytes(), &defs); err != nil {
+			t.Fatalf("unmarshal types: %v", err)
+		}
+		if len(defs) != 1 || defs[0].Name != "weekly" || !defs[0].InheritLast {
+			t.Errorf("unexpected types: %+v", defs)
+		}
+
+		out.Reset()
+		if err := run([]string{"type", "delete", "--dir", repo, "--json", "weekly"}, &out, &errBuf); err != nil {
+			t.Fatalf("type delete: %v", err)
+		}
+	})
+
 	t.Run("unknown_command_returns_error", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		if err := run([]string{"nope"}, &out, &errBuf); err == nil {

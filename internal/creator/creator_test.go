@@ -350,3 +350,38 @@ func TestDelete(t *testing.T) {
 		}
 	})
 }
+
+func TestTypeManagement(t *testing.T) {
+	root := t.TempDir()
+
+	saved, err := SaveType(root, TypeDefinition{
+		Name:            "libro",
+		Dir:             "books",
+		Filename:        "{{.Slug}}.md",
+		TemplateContent: "# {{.Title}}\n\n## Notas\n",
+		InheritLast:     false,
+		Tags:            []string{"libro"},
+	})
+	if err != nil {
+		t.Fatalf("SaveType: %v", err)
+	}
+	if saved.Template != "templates/libro.md" {
+		t.Errorf("Template = %q, want templates/libro.md", saved.Template)
+	}
+
+	list, err := ListTypes(root)
+	if err != nil {
+		t.Fatalf("ListTypes: %v", err)
+	}
+	if len(list) != 1 || list[0].Name != "libro" || !strings.Contains(list[0].TemplateContent, "## Notas") {
+		t.Errorf("unexpected ListTypes: %+v", list)
+	}
+
+	if err := DeleteType(root, "libro"); err != nil {
+		t.Fatalf("DeleteType: %v", err)
+	}
+	listAfter, _ := ListTypes(root)
+	if len(listAfter) != 0 {
+		t.Errorf("expected 0 types after delete, got %+v", listAfter)
+	}
+}

@@ -2,8 +2,11 @@ package creator
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -11,13 +14,23 @@ import (
 type NoteType struct {
 	Dir         string   `yaml:"dir"`
 	Filename    string   `yaml:"filename"`
-	Template    string   `yaml:"template"`
-	InheritLast bool     `yaml:"inherit_last"`
-	Tags        []string `yaml:"tags"`
+	Template    string   `yaml:"template,omitempty"`
+	InheritLast bool     `yaml:"inherit_last,omitempty"`
+	Tags        []string `yaml:"tags,omitempty"`
 }
 
 type Config struct {
 	Types map[string]NoteType `yaml:"types"`
+}
+
+type TypeDefinition struct {
+	Name            string   `json:"name"`
+	Dir             string   `json:"dir"`
+	Filename        string   `json:"filename"`
+	Template        string   `json:"template,omitempty"`
+	TemplateContent string   `json:"template_content,omitempty"`
+	InheritLast     bool     `json:"inherit_last"`
+	Tags            []string `json:"tags"`
 }
 
 const starterConfigYAML = `types:
@@ -52,6 +65,19 @@ func LoadConfig(root string) (Config, error) {
 	return cfg, nil
 }
 
+// SaveConfig writes cfg to .karta/config.yaml inside root.
+func SaveConfig(root string, cfg Config) error {
+	path := filepath.Join(root, ".karta", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o644)
+}
+
 // InitConfig creates a starter .karta/config.yaml if one does not already exist.
 func InitConfig(root string) (string, bool, error) {
 	path := filepath.Join(root, ".karta", "config.yaml")
@@ -65,4 +91,106 @@ func InitConfig(root string) (string, bool, error) {
 		return "", false, err
 	}
 	return path, true, nil
+}
+
+// ListTypes returns all configured note types sorted by name, including template contents.
+func ListTypes(root string) ([]TypeDefinition, error) {
+	cfg, err := LoadConfig(root)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(cfg.Types))
+	for name := range cfg.Types {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+
+	out := make([]TypeDefinition, 0, len(names))
+	for _, name := range names {
+		nt := cfg.Types[name]
+		tags := nt.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		var tmplContent string
+		if nt.Template != "" {
+			if raw, err := os.ReadFile(filepath.Join(root, ".karta", filepath.FromSlash(nt.Template))); err == nil {
+				tmplContent = string(raw)
+			}
+		}
+		out = append(out, TypeDefinition{
+			Name:            name,
+			Dir:             nt.Dir,
+			Filename:        nt.Filename,
+			Template:        nt.Template,
+			TemplateContent: tmplContent,
+			InheritLast:     nt.InheritLast,
+			Tags:            tags,
+		})
+	}
+	return out, nil
+}
+
+// SaveType creates or updates a note type in .karta/config.yaml and writes its template file if provided.
+func SaveType(root string, def TypeDefinition) (TypeDefinition, error) {
+	name := strings.TrimSpace(def.Name)
+	if name == "" || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+		return TypeDefinition{}, fmt.Errorf("invalid type name %q", def.Name)
+	}
+
+	cfg, err := LoadConfig(root)
+	if err != nil {
+		return TypeDefinition{}, err
+	}
+
+	nt := NoteType{
+		Dir:         strings.TrimSpace(def.Dir),
+		Filename:    strings.TrimSpace(def.Filename),
+		InheritLast: def.InheritLast,
+		Tags:        mergeTags(nil, def.Tags),
+	}
+
+	if strings.TrimSpace(def.TemplateContent) != "" {
+		tmplRel := filepath.ToSlash(filepath.Join("templates", name+".md"))
+		tmplFull := filepath.Join(root, ".karta", filepath.FromSlash(tmplRel))
+		if err := os.MkdirAll(filepath.Dir(tmplFull), 0o755); err != nil {
+			return TypeDefinition{}, err
+		}
+		if err := os.WriteFile(tmplFull, []byte(def.TemplateContent), 0o644); err != nil {
+			return TypeDefinition{}, err
+		}
+		nt.Template = tmplRel
+	}
+
+	cfg.Types[name] = nt
+	if err := SaveConfig(root, cfg); err != nil {
+		return TypeDefinition{}, err
+	}
+
+	tags := nt.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	return TypeDefinition{
+		Name:            name,
+		Dir:             nt.Dir,
+		Filename:        nt.Filename,
+		Template:        nt.Template,
+		TemplateContent: def.TemplateContent,
+		InheritLast:     nt.InheritLast,
+		Tags:            tags,
+	}, nil
+}
+
+// DeleteType removes a note type from .karta/config.yaml without touching existing notes.
+func DeleteType(root, name string) error {
+	cfg, err := LoadConfig(root)
+	if err != nil {
+		return err
+	}
+	if _, ok := cfg.Types[name]; !ok {
+		return fmt.Errorf("unknown note type %q", name)
+	}
+	delete(cfg.Types, name)
+	return SaveConfig(root, cfg)
 }

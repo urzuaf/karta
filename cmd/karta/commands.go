@@ -33,6 +33,8 @@ Commands:
   move       Move a note to another folder (<src> <dest-dir>)
   delete     Delete a note (<path>)
   daily      Create or open today's daily note
+  types      List configured note types and templates
+  type       Manage note types ('type save' from stdin, 'type delete <name>')
   render     Render Markdown (file or stdin) to GFM HTML
   snapshot   Output full notebook state as JSON
 
@@ -76,6 +78,10 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) erro
 		return cmdDelete(args[1:], stdout, stderr)
 	case "daily":
 		return cmdNew(args[1:], stdout, stderr, "daily")
+	case "types":
+		return cmdTypes(args[1:], stdout, stderr)
+	case "type":
+		return cmdType(args[1:], stdin, stdout, stderr)
 	case "render":
 		return cmdRender(args[1:], stdin, stdout, stderr)
 	case "snapshot":
@@ -344,6 +350,65 @@ func cmdDelete(args []string, stdout, stderr io.Writer) error {
 	}
 	fmt.Fprintln(stdout, deleted)
 	return nil
+}
+
+func cmdTypes(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("types", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	defs, err := creator.ListTypes(*dir)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(stdout, nonNil(defs))
+	}
+	for _, d := range defs {
+		fmt.Fprintf(stdout, "%s\t%s\t%s\n", d.Name, d.Dir, d.Filename)
+	}
+	return nil
+}
+
+func cmdType(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("usage: karta type <save|delete> [flags]")
+	}
+	switch args[0] {
+	case "save":
+		fs, dir, _ := newFlagSet("type save", stderr)
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		var def creator.TypeDefinition
+		if err := json.NewDecoder(stdin).Decode(&def); err != nil {
+			return fmt.Errorf("invalid type JSON: %w", err)
+		}
+		saved, err := creator.SaveType(*dir, def)
+		if err != nil {
+			return err
+		}
+		return writeJSON(stdout, saved)
+	case "delete":
+		fs, dir, asJSON := newFlagSet("type delete", stderr)
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: karta type delete [flags] <name>")
+		}
+		name := fs.Arg(0)
+		if err := creator.DeleteType(*dir, name); err != nil {
+			return err
+		}
+		if *asJSON {
+			return writeJSON(stdout, map[string]string{"deleted": name})
+		}
+		fmt.Fprintln(stdout, name)
+		return nil
+	default:
+		return fmt.Errorf("unknown type subcommand %q (use 'save' or 'delete')", args[0])
+	}
 }
 
 func cmdRender(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
