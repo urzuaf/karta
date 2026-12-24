@@ -28,7 +28,8 @@ Commands:
   snippets   List code blocks (filter with --lang)
   tags       List all unique tags
   entities   List all unique @entities
-  new        Create a new note (--type, --tag)
+  new        Create a new note (--type, --tag, --folder)
+  move       Move a note to another folder (<src> <dest-dir>)
   daily      Create or open today's daily note
   snapshot   Output full notebook state as JSON
 
@@ -60,6 +61,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return cmdCatalog(args[1:], stdout, stderr, "entities")
 	case "new":
 		return cmdNew(args[1:], stdout, stderr, "")
+	case "move":
+		return cmdMove(args[1:], stdout, stderr)
 	case "daily":
 		return cmdNew(args[1:], stdout, stderr, "daily")
 	case "snapshot":
@@ -243,6 +246,7 @@ func cmdNew(args []string, stdout, stderr io.Writer, forcedType string) error {
 	fs, dir, asJSON := newFlagSet(name, stderr)
 	typeFlag := fs.String("type", "note", "note type from config")
 	tagFlag := fs.String("tag", "", "extra comma-separated tags")
+	folderFlag := fs.String("folder", "", "override destination subfolder")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -259,6 +263,7 @@ func cmdNew(args []string, stdout, stderr io.Writer, forcedType string) error {
 	res, err := creator.Create(*dir, cfg, creator.CreateOptions{
 		Type:  noteType,
 		Title: strings.Join(fs.Args(), " "),
+		Dir:   *folderFlag,
 		Tags:  splitCSV(*tagFlag),
 	})
 	if err != nil {
@@ -269,6 +274,26 @@ func cmdNew(args []string, stdout, stderr io.Writer, forcedType string) error {
 		return writeJSON(stdout, res)
 	}
 	fmt.Fprintln(stdout, res.FullPath)
+	return nil
+}
+
+func cmdMove(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("move", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 2 {
+		return errors.New("usage: karta move [flags] <src> <dest-dir>")
+	}
+
+	res, err := creator.Move(*dir, fs.Arg(0), fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(stdout, res)
+	}
+	fmt.Fprintln(stdout, res.NewPath)
 	return nil
 }
 

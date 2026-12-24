@@ -210,4 +210,58 @@ types:
 			t.Fatalf("expected error for unknown type, got nil")
 		}
 	})
+
+	t.Run("custom_dir_override_and_traversal_rejected", func(t *testing.T) {
+		root := t.TempDir()
+		cfg, _ := LoadConfig(root)
+
+		res, err := Create(root, cfg, CreateOptions{Type: "note", Title: "Sub Nota", Dir: "projects/alpha", Date: day})
+		if err != nil {
+			t.Fatalf("Create with Dir: %v", err)
+		}
+		if res.Path != "projects/alpha/2026-12-23-sub-nota.md" {
+			t.Errorf("Path = %q, want projects/alpha/2026-12-23-sub-nota.md", res.Path)
+		}
+
+		if _, err := Create(root, cfg, CreateOptions{Type: "note", Title: "Escape", Dir: "../outside", Date: day}); err == nil {
+			t.Errorf("expected error for path traversal in Dir")
+		}
+	})
+}
+
+func TestMove(t *testing.T) {
+	t.Run("moves_note_and_creates_dest_dir", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, "notes/demo.md", "# Demo\n")
+
+		res, err := Move(root, "notes/demo.md", "archive/2026")
+		if err != nil {
+			t.Fatalf("Move: %v", err)
+		}
+		if res.OldPath != "notes/demo.md" || res.NewPath != "archive/2026/demo.md" {
+			t.Errorf("unexpected MoveResult: %+v", res)
+		}
+		if _, err := os.Stat(filepath.Join(root, "notes", "demo.md")); !os.IsNotExist(err) {
+			t.Errorf("old file still exists")
+		}
+		if _, err := os.Stat(res.FullPath); err != nil {
+			t.Errorf("new file missing: %v", err)
+		}
+	})
+
+	t.Run("rejects_overwrite_and_path_traversal", func(t *testing.T) {
+		root := t.TempDir()
+		writeFile(t, root, "notes/a.md", "A")
+		writeFile(t, root, "archive/a.md", "Existing")
+
+		if _, err := Move(root, "notes/a.md", "archive"); err == nil {
+			t.Errorf("expected error when destination already exists")
+		}
+		if _, err := Move(root, "../outside.md", "archive"); err == nil {
+			t.Errorf("expected error for source path traversal")
+		}
+		if _, err := Move(root, "notes/a.md", "../../outside"); err == nil {
+			t.Errorf("expected error for dest path traversal")
+		}
+	})
 }

@@ -159,6 +159,33 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 	})
 
+	t.Run("new_with_folder_and_move_json", func(t *testing.T) {
+		repo := t.TempDir()
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"new", "--dir", repo, "--folder", "inbox", "--json", "Borrador"}, &out, &errBuf); err != nil {
+			t.Fatalf("new --folder: %v", err)
+		}
+		var created creator.CreateResult
+		if err := json.Unmarshal(out.Bytes(), &created); err != nil {
+			t.Fatalf("unmarshal create: %v", err)
+		}
+		if !strings.HasPrefix(created.Path, "inbox/") {
+			t.Fatalf("created path = %q, want inbox/ prefix", created.Path)
+		}
+
+		out.Reset()
+		if err := run([]string{"move", "--dir", repo, "--json", created.Path, "archive"}, &out, &errBuf); err != nil {
+			t.Fatalf("move: %v", err)
+		}
+		var moved creator.MoveResult
+		if err := json.Unmarshal(out.Bytes(), &moved); err != nil {
+			t.Fatalf("unmarshal move: %v", err)
+		}
+		if moved.OldPath != created.Path || !strings.HasPrefix(moved.NewPath, "archive/") {
+			t.Errorf("unexpected move result: %+v", moved)
+		}
+	})
+
 	t.Run("unknown_command_returns_error", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		if err := run([]string{"nope"}, &out, &errBuf); err == nil {

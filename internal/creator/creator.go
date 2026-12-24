@@ -18,6 +18,7 @@ import (
 type CreateOptions struct {
 	Type  string
 	Title string
+	Dir   string
 	Date  time.Time
 	Tags  []string
 }
@@ -28,6 +29,12 @@ type CreateResult struct {
 	Slug     string `json:"slug"`
 	Title    string `json:"title"`
 	Created  bool   `json:"created"`
+}
+
+type MoveResult struct {
+	OldPath  string `json:"old_path"`
+	NewPath  string `json:"new_path"`
+	FullPath string `json:"full_path"`
 }
 
 type templateData struct {
@@ -75,8 +82,15 @@ func Create(root string, cfg Config, opts CreateOptions) (CreateResult, error) {
 		return CreateResult{}, err
 	}
 
-	relPath := filepath.ToSlash(filepath.Join(nt.Dir, filename))
-	fullPath := filepath.Join(root, filepath.FromSlash(relPath))
+	targetDir := nt.Dir
+	if strings.TrimSpace(opts.Dir) != "" {
+		targetDir = opts.Dir
+	}
+
+	relPath, fullPath, err := safeJoin(root, filepath.Join(targetDir, filename))
+	if err != nil {
+		return CreateResult{}, err
+	}
 	result := CreateResult{
 		Path:     relPath,
 		FullPath: fullPath,
@@ -88,7 +102,7 @@ func Create(root string, cfg Config, opts CreateOptions) (CreateResult, error) {
 		return result, nil
 	}
 
-	content, err := buildContent(root, nt, data)
+	content, err := buildContent(root, nt, targetDir, data)
 	if err != nil {
 		return CreateResult{}, err
 	}
@@ -104,9 +118,63 @@ func Create(root string, cfg Config, opts CreateOptions) (CreateResult, error) {
 	return result, nil
 }
 
-func buildContent(root string, nt NoteType, data templateData) (string, error) {
+// Move moves an existing note to destDir (relative to root), keeping its filename.
+func Move(root, srcRel, destDir string) (MoveResult, error) {
+	oldRel, srcFull, err := safeJoin(root, srcRel)
+	if err != nil {
+		return MoveResult{}, err
+	}
+	info, err := os.Stat(srcFull)
+	if err != nil {
+		return MoveResult{}, err
+	}
+	if info.IsDir() {
+		return MoveResult{}, fmt.Errorf("source %q is a directory", oldRel)
+	}
+
+	destRelDir := strings.TrimSpace(destDir)
+	if destRelDir == "." {
+		destRelDir = ""
+	}
+	newRel, destFull, err := safeJoin(root, filepath.Join(destRelDir, filepath.Base(srcFull)))
+	if err != nil {
+		return MoveResult{}, err
+	}
+	if newRel == oldRel {
+		return MoveResult{OldPath: oldRel, NewPath: newRel, FullPath: srcFull}, nil
+	}
+	if _, err := os.Stat(destFull); err == nil {
+		return MoveResult{}, fmt.Errorf("destination %q already exists", newRel)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(destFull), 0o755); err != nil {
+		return MoveResult{}, err
+	}
+	if err := os.Rename(srcFull, destFull); err != nil {
+		return MoveResult{}, err
+	}
+	return MoveResult{OldPath: oldRel, NewPath: newRel, FullPath: destFull}, nil
+}
+
+func safeJoin(root, rel string) (string, string, error) {
+	if filepath.IsAbs(rel) {
+		return "", "", fmt.Errorf("path %q must be relative to notebook", rel)
+	}
+	clean := filepath.Clean(rel)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", "", fmt.Errorf("path %q escapes notebook root", rel)
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", "", err
+	}
+	full := filepath.Join(absRoot, clean)
+	return filepath.ToSlash(clean), full, nil
+}
+
+func buildContent(root string, nt NoteType, dir string, data templateData) (string, error) {
 	if nt.InheritLast {
-		targetDir := filepath.Join(root, filepath.FromSlash(nt.Dir))
+		targetDir := filepath.Join(root, filepath.FromSlash(dir))
 		if prevPath, ok, err := lastMarkdownFile(targetDir); err != nil {
 			return "", err
 		} else if ok {
