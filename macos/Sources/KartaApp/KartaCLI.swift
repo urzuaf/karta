@@ -38,10 +38,19 @@ struct KartaCLI: Sendable {
         try await runJSON(["daily", "--dir", dir, "--json"])
     }
 
+    func render(markdown: String) async throws -> String {
+        let bin = try resolveBinary()
+        let input = Data(markdown.utf8)
+        let data = try await Task.detached(priority: .userInitiated) {
+            try Self.exec(binary: bin, args: ["render"], stdin: input)
+        }.value
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
     private func runJSON<T: Decodable & Sendable>(_ args: [String]) async throws -> T {
         let bin = try resolveBinary()
         let data = try await Task.detached(priority: .userInitiated) {
-            try Self.exec(binary: bin, args: args)
+            try Self.exec(binary: bin, args: args, stdin: nil)
         }.value
         return try JSONDecoder().decode(T.self, from: data)
     }
@@ -63,7 +72,7 @@ struct KartaCLI: Sendable {
         return "/usr/bin/env"
     }
 
-    private static func exec(binary: String, args: [String]) throws -> Data {
+    private static func exec(binary: String, args: [String], stdin: Data?) throws -> Data {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)
         process.arguments = binary == "/usr/bin/env" ? ["karta"] + args : args
@@ -73,10 +82,22 @@ struct KartaCLI: Sendable {
         process.standardOutput = outPipe
         process.standardError = errPipe
 
+        var inPipe: Pipe?
+        if stdin != nil {
+            let pipe = Pipe()
+            process.standardInput = pipe
+            inPipe = pipe
+        }
+
         do {
             try process.run()
         } catch {
             throw CLIError.binaryNotFound
+        }
+
+        if let stdin, let inPipe {
+            inPipe.fileHandleForWriting.write(stdin)
+            inPipe.fileHandleForWriting.closeFile()
         }
 
         // Read stdout before waitUntilExit to avoid deadlocks when output exceeds 64 KB.

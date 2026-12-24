@@ -1,0 +1,149 @@
+import AppKit
+import SwiftUI
+import WebKit
+
+struct MarkdownPreview: NSViewRepresentable {
+    let bodyHTML: String
+    let baseURL: URL?
+    let onOpenWikilink: (String) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onOpenWikilink: onOpenWikilink)
+    }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let webView = WKWebView()
+        webView.navigationDelegate = context.coordinator
+        webView.setValue(false, forKey: "drawsBackground")
+        return webView
+    }
+
+    func updateNSView(_ webView: WKWebView, context: Context) {
+        context.coordinator.onOpenWikilink = onOpenWikilink
+        let fullHTML = Self.wrapHTML(bodyHTML)
+        guard context.coordinator.lastHTML != fullHTML || context.coordinator.lastBaseURL != baseURL else {
+            return
+        }
+        context.coordinator.lastHTML = fullHTML
+        context.coordinator.lastBaseURL = baseURL
+        webView.loadHTMLString(fullHTML, baseURL: baseURL)
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var onOpenWikilink: (String) -> Void
+        var lastHTML: String = ""
+        var lastBaseURL: URL?
+
+        init(onOpenWikilink: @escaping (String) -> Void) {
+            self.onOpenWikilink = onOpenWikilink
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+        ) {
+            guard navigationAction.navigationType == .linkActivated,
+                  let url = navigationAction.request.url else {
+                decisionHandler(.allow)
+                return
+            }
+
+            if url.scheme == "karta", url.host == "note" {
+                let raw = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                let target = raw.removingPercentEncoding ?? raw
+                onOpenWikilink(target)
+                decisionHandler(.cancel)
+                return
+            }
+
+            if url.scheme == "http" || url.scheme == "https" {
+                NSWorkspace.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+
+            decisionHandler(.allow)
+        }
+    }
+
+    private static func wrapHTML(_ body: String) -> String {
+        """
+        <!doctype html>
+        <html>
+        <head>
+        <meta charset="utf-8">
+        <style>
+          :root {
+            color-scheme: light dark;
+            --fg: #1d1d1f;
+            --muted: #6e6e73;
+            --border: rgba(128,128,128,0.22);
+            --code-bg: rgba(128,128,128,0.10);
+            --accent: #0a84ff;
+          }
+          @media (prefers-color-scheme: dark) {
+            :root {
+              --fg: #f5f5f7;
+              --muted: #98989d;
+              --border: rgba(255,255,255,0.14);
+              --code-bg: rgba(255,255,255,0.08);
+            }
+          }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+            font-size: 15px;
+            line-height: 1.65;
+            color: var(--fg);
+            background: transparent;
+            margin: 0;
+            padding: 20px 28px 40px;
+            max-width: 780px;
+          }
+          h1, h2, h3, h4 { line-height: 1.3; margin-top: 1.4em; margin-bottom: 0.5em; }
+          h1 { font-size: 1.8em; border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
+          h2 { font-size: 1.35em; }
+          a { color: var(--accent); text-decoration: none; }
+          a:hover { text-decoration: underline; }
+          code {
+            font-family: "SF Mono", ui-monospace, Menlo, monospace;
+            font-size: 0.9em;
+            background: var(--code-bg);
+            padding: 2px 5px;
+            border-radius: 4px;
+          }
+          pre {
+            background: var(--code-bg);
+            padding: 12px 14px;
+            border-radius: 8px;
+            overflow-x: auto;
+          }
+          pre code { background: none; padding: 0; }
+          blockquote {
+            margin: 1em 0;
+            padding: 0.2em 1em;
+            border-left: 3px solid var(--accent);
+            color: var(--muted);
+          }
+          table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 1em 0;
+          }
+          th, td {
+            border: 1px solid var(--border);
+            padding: 7px 10px;
+            text-align: left;
+          }
+          th { background: var(--code-bg); font-weight: 600; }
+          img { max-width: 100%; height: auto; border-radius: 6px; }
+          hr { border: none; border-top: 1px solid var(--border); margin: 1.5em 0; }
+          ul, ol { padding-left: 1.4em; }
+          li input[type="checkbox"] { margin-right: 6px; }
+        </style>
+        </head>
+        <body>\(body)</body>
+        </html>
+        """
+    }
+}

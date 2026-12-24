@@ -40,6 +40,12 @@ struct KartaApp: App {
                 .disabled(!store.isDirty)
             }
             CommandGroup(after: .toolbar) {
+                Button(store.isPreviewMode ? "Modo edición" : "Vista previa") {
+                    Task { await store.togglePreview() }
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(store.selectedPath == nil)
+
                 Button("Refrescar índice") {
                     Task { await store.refresh() }
                 }

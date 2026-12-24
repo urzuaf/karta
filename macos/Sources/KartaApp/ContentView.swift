@@ -181,15 +181,31 @@ struct ContentView: View {
                         Text(note.path).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    Button {
+                        Task { await store.togglePreview() }
+                    } label: {
+                        Image(systemName: store.isPreviewMode ? "pencil" : "eye")
+                    }
+                    .buttonStyle(.borderless)
+                    .help(store.isPreviewMode ? "Editar Markdown (⌘E)" : "Vista previa (⌘E)")
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
 
                 Divider()
 
-                TextEditor(text: $store.editorText)
-                    .font(.system(.body, design: .monospaced))
-                    .padding(8)
+                if store.isPreviewMode {
+                    MarkdownPreview(
+                        bodyHTML: store.previewHTML,
+                        baseURL: store.selectedNoteDirURL
+                    ) { target in
+                        store.openWikilink(target)
+                    }
+                } else {
+                    TextEditor(text: $store.editorText)
+                        .font(.system(.body, design: .monospaced))
+                        .padding(8)
+                }
 
                 if !store.currentBacklinks.isEmpty {
                     Divider()

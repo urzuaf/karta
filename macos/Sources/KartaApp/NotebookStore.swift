@@ -35,6 +35,8 @@ final class NotebookStore {
     var isLoading = false
     var showNewNoteSheet = false
     var newNoteFolder = ""
+    var isPreviewMode = false
+    var previewHTML = ""
 
     var isDirty: Bool { selectedPath != nil && editorText != savedText }
 
@@ -56,6 +58,13 @@ final class NotebookStore {
         case .entity(let entity):
             return "@\(entity)"
         }
+    }
+
+    var selectedNoteDirURL: URL? {
+        guard let selectedPath, !notebookDir.isEmpty else { return nil }
+        return URL(fileURLWithPath: notebookDir)
+            .appendingPathComponent(selectedPath)
+            .deletingLastPathComponent()
     }
 
     var filteredNotes: [Note] {
@@ -185,8 +194,41 @@ final class NotebookStore {
             editorText = content
             savedText = content
             errorMessage = nil
+            if isPreviewMode {
+                Task { await updatePreview() }
+            }
         } catch {
             errorMessage = "No se pudo leer \(path): \(error.localizedDescription)"
+        }
+    }
+
+    func togglePreview() async {
+        isPreviewMode.toggle()
+        if isPreviewMode {
+            await updatePreview()
+        }
+    }
+
+    func updatePreview() async {
+        guard selectedPath != nil else {
+            previewHTML = ""
+            return
+        }
+        do {
+            previewHTML = try await cli.render(markdown: editorText)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func openWikilink(_ target: String) {
+        let clean = target.hasSuffix(".md") ? String(target.dropLast(3)) : target
+        if let match = snapshot.notes.first(where: { $0.path == clean + ".md" }) {
+            selectNote(path: match.path)
+            return
+        }
+        if let match = snapshot.notes.first(where: { $0.slug.caseInsensitiveCompare(clean) == .orderedSame }) {
+            selectNote(path: match.path)
         }
     }
 
