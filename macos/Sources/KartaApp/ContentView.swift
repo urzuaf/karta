@@ -4,6 +4,9 @@ struct ContentView: View {
     @Bindable var store: NotebookStore
     @Namespace private var selectionNS
     @State private var expandedFolders: Set<String> = []
+    @State private var wikilinkContext: WikilinkContext?
+    @State private var wikilinkIndex = 0
+    @State private var editorBridge = EditorBridge()
 
     var body: some View {
         NavigationSplitView {
@@ -222,9 +225,26 @@ struct ContentView: View {
                         store.openWikilink(target)
                     }
                 } else {
-                    TextEditor(text: $store.editorText)
-                        .font(.system(.body, design: .monospaced))
-                        .padding(8)
+                    let suggestions = wikilinkSuggestions
+                    ZStack(alignment: .bottomLeading) {
+                        MarkdownEditor(
+                            text: $store.editorText,
+                            wikilink: $wikilinkContext,
+                            highlightedIndex: $wikilinkIndex,
+                            bridge: editorBridge,
+                            suggestionsCount: suggestions.count,
+                            onConfirmSuggestion: { confirmWikilinkSuggestion(suggestions) }
+                        )
+
+                        if wikilinkContext != nil, !suggestions.isEmpty {
+                            WikilinkPopup(
+                                suggestions: suggestions,
+                                highlightedIndex: wikilinkIndex,
+                                onSelect: { applyWikilinkSuggestion($0) }
+                            )
+                            .padding(12)
+                        }
+                    }
                 }
 
                 if !store.currentBacklinks.isEmpty {
@@ -263,6 +283,54 @@ struct ContentView: View {
                 if store.notebookDir.isEmpty {
                     Button("Abrir notebook…") { store.chooseFolder() }
                         .buttonStyle(.borderedProminent)
+                }
+            }
+        }
+    }
+
+    private var wikilinkSuggestions: [WikilinkSuggestion] {
+        guard let ctx = wikilinkContext else { return [] }
+        let q = ctx.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches: [Note]
+        if q.isEmpty {
+            matches = Array(store.snapshot.notes.prefix(8))
+        } else {
+            matches = Array(store.snapshot.notes.filter {
+                $0.title.localizedCaseInsensitiveContains(q) ||
+                $0.slug.localizedCaseInsensitiveContains(q) ||
+                $0.path.localizedCaseInsensitiveContains(q)
+            }.prefix(8))
+        }
+
+        var items = matches.map { WikilinkSuggestion.existing($0) }
+        let hasExact = matches.contains {
+            $0.slug.caseInsensitiveCompare(q) == .orderedSame ||
+            $0.title.caseInsensitiveCompare(q) == .orderedSame
+        }
+        if !q.isEmpty && !hasExact {
+            items.append(.createNew(q))
+        }
+        return items
+    }
+
+    private func confirmWikilinkSuggestion(_ suggestions: [WikilinkSuggestion]) {
+        guard !suggestions.isEmpty else { return }
+        let idx = min(max(wikilinkIndex, 0), suggestions.count - 1)
+        applyWikilinkSuggestion(suggestions[idx])
+    }
+
+    private func applyWikilinkSuggestion(_ suggestion: WikilinkSuggestion) {
+        guard let ctx = wikilinkContext else { return }
+        wikilinkContext = nil
+        wikilinkIndex = 0
+
+        switch suggestion {
+        case .existing(let note):
+            editorBridge.insertWikilink(range: ctx.range, slug: note.slug)
+        case .createNew(let title):
+            Task {
+                if let slug = await store.createLinkedNote(title: title) {
+                    editorBridge.insertWikilink(range: ctx.range, slug: slug)
                 }
             }
         }
@@ -470,5 +538,55 @@ private struct FolderTreeRow: View {
             expandedFolders.insert(current)
             current = (current as NSString).deletingLastPathComponent
         }
+    }
+}
+
+private struct WikilinkPopup: View {
+    let suggestions: [WikilinkSuggestion]
+    let highlightedIndex: Int
+    let onSelect: (WikilinkSuggestion) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(suggestions.enumerated()), id: \.element.id) { idx, item in
+                let isActive = idx == highlightedIndex
+                Button {
+                    onSelect(item)
+                } label: {
+                    HStack(spacing: 8) {
+                        switch item {
+                        case .existing(let note):
+                            Image(systemName: "doc.text")
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(note.title).font(.subheadline).lineLimit(1)
+                                Text(note.path).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        case .createNew(let title):
+                            Image(systemName: "plus.circle.fill")
+                                .foregroundStyle(Color.accentColor)
+                            Text("Crear nota \"\(title)\"")
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(isActive ? Color.accentColor.opacity(0.16) : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(6)
+        .frame(width: 320)
+        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
     }
 }

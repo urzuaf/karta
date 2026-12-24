@@ -324,6 +324,18 @@ final class NotebookStore {
         }
     }
 
+    func createLinkedNote(title: String) async -> String? {
+        guard !notebookDir.isEmpty else { return nil }
+        do {
+            let res = try await cli.create(dir: notebookDir, type: "note", title: title)
+            await refresh()
+            return res.slug
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
     func moveNote(path: String, toFolder destDir: String) async {
         guard !notebookDir.isEmpty else { return }
         if isDirty, selectedPath == path {
