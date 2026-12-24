@@ -31,6 +31,7 @@ Commands:
   new        Create a new note (--type, --tag, --folder)
   move       Move a note to another folder (<src> <dest-dir>)
   daily      Create or open today's daily note
+  render     Render Markdown (file or stdin) to GFM HTML
   snapshot   Output full notebook state as JSON
 
 Common flags:
@@ -39,6 +40,10 @@ Common flags:
 `
 
 func run(args []string, stdout, stderr io.Writer) error {
+	return runWithStdin(args, os.Stdin, stdout, stderr)
+}
+
+func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		fmt.Fprint(stdout, usageText)
 		return nil
@@ -65,6 +70,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return cmdMove(args[1:], stdout, stderr)
 	case "daily":
 		return cmdNew(args[1:], stdout, stderr, "daily")
+	case "render":
+		return cmdRender(args[1:], stdin, stdout, stderr)
 	case "snapshot":
 		return cmdSnapshot(args[1:], stdout, stderr)
 	default:
@@ -295,6 +302,32 @@ func cmdMove(args []string, stdout, stderr io.Writer) error {
 	}
 	fmt.Fprintln(stdout, res.NewPath)
 	return nil
+}
+
+func cmdRender(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("render", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	var raw []byte
+	var err error
+	if fs.NArg() > 0 {
+		raw, err = os.ReadFile(fs.Arg(0))
+	} else {
+		raw, err = io.ReadAll(stdin)
+	}
+	if err != nil {
+		return err
+	}
+
+	html, err := notes.RenderHTML(raw)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(stdout, html)
+	return err
 }
 
 type snapshotPayload struct {
