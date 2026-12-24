@@ -325,11 +325,9 @@ private struct NoteRowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Capsule()
+            Rectangle()
                 .fill(isSelected ? Color.accentColor : .clear)
-                .frame(width: 4.5)
-                .padding(.vertical, 6)
-                .padding(.leading, 4)
+                .frame(width: 6)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(note.title)
@@ -353,6 +351,9 @@ private struct NoteRowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(isSelected ? Color.primary.opacity(0.07) : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
         .animation(.easeInOut(duration: 0.16), value: isSelected)
     }
 }
