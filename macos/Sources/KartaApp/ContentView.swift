@@ -137,7 +137,11 @@ struct ContentView: View {
                             let isSelected = store.selectedPath == note.path
                             NoteRowView(note: note, isSelected: isSelected)
                                 .contentShape(Rectangle())
-                                .onTapGesture { store.selectNote(path: note.path) }
+                                .onTapGesture {
+                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                        store.selectNote(path: note.path)
+                                    }
+                                }
                                 .draggable(note.path)
                                 .contextMenu {
                                     if !store.snapshot.dirs.isEmpty {
@@ -200,7 +204,9 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                             ForEach(store.currentBacklinks) { bl in
                                 Button(bl.title) {
-                                    store.selectNote(path: bl.path)
+                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                        store.selectNote(path: bl.path)
+                                    }
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
@@ -211,6 +217,9 @@ struct ContentView: View {
                     }
                 }
             }
+            .id(note.path)
+            .transition(.opacity)
+            .animation(.easeInOut(duration: 0.16), value: store.selectedPath)
         } else {
             ContentUnavailableView {
                 Label(
@@ -316,9 +325,11 @@ private struct NoteRowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Rectangle()
+            Capsule()
                 .fill(isSelected ? Color.accentColor : .clear)
-                .frame(width: 3)
+                .frame(width: 4.5)
+                .padding(.vertical, 6)
+                .padding(.leading, 4)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(note.title)
@@ -342,5 +353,6 @@ private struct NoteRowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(isSelected ? Color.primary.opacity(0.07) : Color.clear)
+        .animation(.easeInOut(duration: 0.16), value: isSelected)
     }
 }

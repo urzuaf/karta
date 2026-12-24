@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "KartaApp",
+    name: "Karta",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "KartaApp",
+            name: "Karta",
             path: "Sources/KartaApp"
         )
     ]
