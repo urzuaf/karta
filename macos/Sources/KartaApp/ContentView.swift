@@ -344,7 +344,7 @@ private struct NoteRowView: View {
                 HStack(spacing: 0) {
                     Rectangle()
                         .fill(Color.accentColor)
-                        .frame(width: 6)
+                        .frame(width: 4)
                     Rectangle()
                         .fill(Color.primary.opacity(0.07))
                 }
