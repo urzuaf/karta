@@ -56,10 +56,8 @@ struct ContentView: View {
                 Button {
                     Task { await store.togglePreview() }
                 } label: {
-                    Label(
-                        store.isPreviewMode ? "Modo edición" : "Vista previa",
-                        systemImage: store.isPreviewMode ? "pencil" : "eye"
-                    )
+                    Image(systemName: store.isPreviewMode ? "pencil" : "eye")
+                        .frame(width: 18, height: 18)
                 }
                 .help(store.isPreviewMode ? "Cambiar a modo edición (⌘E)" : "Cambiar a vista previa (⌘E)")
                 .disabled(store.selectedPath == nil)
@@ -225,7 +223,23 @@ struct ContentView: View {
         if let note = store.selectedNote {
             VStack(spacing: 0) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if store.isPreviewMode, let tags = note.tags, !tags.isEmpty {
+                            HStack(spacing: 6) {
+                                ForEach(tags, id: \.self) { tag in
+                                    Button("#\(tag)") {
+                                        store.filter = .tag(tag)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Color.accentColor.opacity(0.12))
+                                    .clipShape(Capsule())
+                                }
+                            }
+                        }
                         HStack(spacing: 6) {
                             Text(note.title).font(.title3.bold())
                             if store.isDirty {
@@ -247,10 +261,10 @@ struct ContentView: View {
                 if store.isPreviewMode {
                     MarkdownPreview(
                         bodyHTML: store.previewHTML,
-                        baseURL: store.selectedNoteDirURL
-                    ) { target in
-                        store.openWikilink(target)
-                    }
+                        baseURL: store.selectedNoteDirURL,
+                        onOpenWikilink: { store.openWikilink($0) },
+                        onSelectEntity: { store.filter = .entity($0) }
+                    )
                 } else {
                     let suggestions = wikilinkSuggestions
                     ZStack(alignment: .bottomLeading) {

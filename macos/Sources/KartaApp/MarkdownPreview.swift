@@ -6,9 +6,10 @@ struct MarkdownPreview: NSViewRepresentable {
     let bodyHTML: String
     let baseURL: URL?
     let onOpenWikilink: (String) -> Void
+    let onSelectEntity: (String) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onOpenWikilink: onOpenWikilink)
+        Coordinator(onOpenWikilink: onOpenWikilink, onSelectEntity: onSelectEntity)
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -22,6 +23,7 @@ struct MarkdownPreview: NSViewRepresentable {
 
     func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.onOpenWikilink = onOpenWikilink
+        context.coordinator.onSelectEntity = onSelectEntity
         let fullHTML = Self.wrapHTML(bodyHTML)
         guard context.coordinator.lastHTML != fullHTML || context.coordinator.lastBaseURL != baseURL else {
             return
@@ -33,19 +35,25 @@ struct MarkdownPreview: NSViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var onOpenWikilink: (String) -> Void
+        var onSelectEntity: (String) -> Void
         var lastHTML: String = ""
         var lastBaseURL: URL?
 
-        init(onOpenWikilink: @escaping (String) -> Void) {
+        init(onOpenWikilink: @escaping (String) -> Void, onSelectEntity: @escaping (String) -> Void) {
             self.onOpenWikilink = onOpenWikilink
+            self.onSelectEntity = onSelectEntity
         }
 
         func userContentController(
             _ userContentController: WKUserContentController,
             didReceive message: WKScriptMessage
         ) {
-            guard message.name == "kartaLink", let target = message.body as? String else { return }
-            onOpenWikilink(target)
+            guard message.name == "kartaLink", let payload = message.body as? String else { return }
+            if payload.hasPrefix("note:") {
+                onOpenWikilink(String(payload.dropFirst(5)))
+            } else if payload.hasPrefix("entity:") {
+                onSelectEntity(String(payload.dropFirst(7)))
+            }
         }
 
         func webView(
@@ -112,6 +120,30 @@ struct MarkdownPreview: NSViewRepresentable {
           h2 { font-size: 1.35em; }
           a { color: var(--accent); text-decoration: none; }
           a:hover { text-decoration: underline; }
+          a[href^="karta://note/"] {
+            color: var(--accent);
+            background: rgba(10, 132, 255, 0.13);
+            padding: 1px 6px;
+            border-radius: 5px;
+            font-weight: 500;
+            text-decoration: none;
+          }
+          a[href^="karta://note/"]:hover {
+            background: rgba(10, 132, 255, 0.22);
+            text-decoration: none;
+          }
+          a[href^="karta://entity/"] {
+            color: #9b59ff;
+            background: rgba(155, 89, 255, 0.13);
+            padding: 1px 6px;
+            border-radius: 5px;
+            font-weight: 500;
+            text-decoration: none;
+          }
+          a[href^="karta://entity/"]:hover {
+            background: rgba(155, 89, 255, 0.22);
+            text-decoration: none;
+          }
           code {
             font-family: "SF Mono", ui-monospace, Menlo, monospace;
             font-size: 0.9em;
@@ -176,11 +208,17 @@ struct MarkdownPreview: NSViewRepresentable {
         <body>\(body)
         <script>
           document.addEventListener('click', (e) => {
-            const a = e.target.closest('a[href^="karta://note/"]');
+            const a = e.target.closest('a[href^="karta://"]');
             if (!a) return;
             e.preventDefault();
-            const raw = a.getAttribute('href').slice('karta://note/'.length);
-            window.webkit.messageHandlers.kartaLink.postMessage(decodeURIComponent(raw));
+            const href = a.getAttribute('href');
+            if (href.startsWith('karta://note/')) {
+              const raw = href.slice('karta://note/'.length);
+              window.webkit.messageHandlers.kartaLink.postMessage('note:' + decodeURIComponent(raw));
+            } else if (href.startsWith('karta://entity/')) {
+              const raw = href.slice('karta://entity/'.length);
+              window.webkit.messageHandlers.kartaLink.postMessage('entity:' + decodeURIComponent(raw));
+            }
           });
         </script>
         </body>
