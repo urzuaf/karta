@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -68,6 +70,40 @@ func TestCLI_JSONContract(t *testing.T) {
 		var tasks []index.TaskItem
 		if err := json.Unmarshal(out.Bytes(), &tasks); err != nil {
 			t.Fatalf("invalid JSON from tasks: %v", err)
+		}
+	})
+
+	t.Run("tasks_defaults_to_latest_daily_and_all_includes_history", func(t *testing.T) {
+		repo := t.TempDir()
+		dailyDir := filepath.Join(repo, "daily")
+		if err := os.MkdirAll(dailyDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(dailyDir, "2026-12-01.md"), []byte("- [ ] Pendiente\n- [ ] Cerrada\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dailyDir, "2026-12-15.md"), []byte("- [ ] Pendiente\n- [x] Cerrada\n"), 0o644)
+
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"tasks", "--dir", repo, "--json"}, &out, &errBuf); err != nil {
+			t.Fatalf("tasks: %v", err)
+		}
+		var active []index.TaskItem
+		if err := json.Unmarshal(out.Bytes(), &active); err != nil {
+			t.Fatalf("unmarshal tasks: %v", err)
+		}
+		if len(active) != 1 || active[0].NotePath != "daily/2026-12-15.md" {
+			t.Errorf("active tasks = %+v, want 1 task from 2026-12-15", active)
+		}
+
+		out.Reset()
+		if err := run([]string{"tasks", "--dir", repo, "--all", "--json"}, &out, &errBuf); err != nil {
+			t.Fatalf("tasks --all: %v", err)
+		}
+		var all []index.TaskItem
+		if err := json.Unmarshal(out.Bytes(), &all); err != nil {
+			t.Fatalf("unmarshal tasks --all: %v", err)
+		}
+		if len(all) != 3 {
+			t.Errorf("all tasks = %d, want 3", len(all))
 		}
 	})
 

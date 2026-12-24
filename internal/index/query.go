@@ -1,6 +1,7 @@
 package index
 
 import (
+	"path"
 	"slices"
 	"strings"
 
@@ -48,10 +49,16 @@ func (idx *Index) ByEntity(entity string) []notes.Note {
 	return out
 }
 
-// PendingTasks returns all incomplete tasks across the repository.
-func (idx *Index) PendingTasks() []TaskItem {
+// PendingTasks returns incomplete tasks across the repository.
+// For directories listed in latestOnlyDirs, only the lexicographically latest note in each directory is included.
+func (idx *Index) PendingTasks(latestOnlyDirs ...string) []TaskItem {
+	latest := latestInDirs(idx.Notes, latestOnlyDirs)
 	var out []TaskItem
 	for _, n := range idx.Notes {
+		dir := path.Dir(n.Path)
+		if latestPath, restricted := latest[dir]; restricted && n.Path != latestPath {
+			continue
+		}
 		for _, t := range n.Tasks {
 			if t.Done {
 				continue
@@ -66,6 +73,26 @@ func (idx *Index) PendingTasks() []TaskItem {
 		}
 	}
 	return out
+}
+
+func latestInDirs(all []notes.Note, dirs []string) map[string]string {
+	latest := make(map[string]string, len(dirs))
+	for _, d := range dirs {
+		clean := strings.Trim(path.Clean(strings.ReplaceAll(d, "\\", "/")), "/")
+		if clean != "" {
+			latest[clean] = ""
+		}
+	}
+	if len(latest) == 0 {
+		return latest
+	}
+	for _, n := range all {
+		dir := path.Dir(n.Path)
+		if cur, ok := latest[dir]; ok && n.Path > cur {
+			latest[dir] = n.Path
+		}
+	}
+	return latest
 }
 
 // Snippets returns all code blocks across the repository, optionally filtered by language.

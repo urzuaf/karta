@@ -120,4 +120,29 @@ func TestQueries(t *testing.T) {
 			t.Errorf("Entities() = %v, want %v", got, wantEntities)
 		}
 	})
+
+	t.Run("pending_tasks_latest_only_dirs_avoids_duplicates_and_closed_history", func(t *testing.T) {
+		root := t.TempDir()
+		writeNote(t, root, "daily/2026-12-01.md", "- [ ] Arrastrada\n- [ ] Cerrada despues\n")
+		writeNote(t, root, "daily/2026-12-15.md", "- [ ] Arrastrada\n- [x] Cerrada despues\n")
+		writeNote(t, root, "notes/proj.md", "- [ ] Tarea en nota\n")
+
+		idx, err := Build(root)
+		if err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+
+		gotLatest := idx.PendingTasks("daily")
+		wantLatest := []TaskItem{
+			{NotePath: "daily/2026-12-15.md", NoteTitle: "2026-12-15", Text: "Arrastrada", Done: false, Line: 1},
+			{NotePath: "notes/proj.md", NoteTitle: "proj", Text: "Tarea en nota", Done: false, Line: 1},
+		}
+		if !slices.Equal(gotLatest, wantLatest) {
+			t.Errorf("PendingTasks(daily) = %+v, want %+v", gotLatest, wantLatest)
+		}
+
+		if gotAll := idx.PendingTasks(); len(gotAll) != 4 {
+			t.Errorf("PendingTasks() = %d tasks, want 4", len(gotAll))
+		}
+	})
 }

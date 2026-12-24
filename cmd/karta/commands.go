@@ -22,7 +22,7 @@ Usage:
 Commands:
   list       List notes (filter with --tag, --entity)
   backlinks  List notes linking to a target note
-  tasks      List pending tasks (- [ ])
+  tasks      List pending tasks (- [ ], use --all for full history)
   snippets   List code blocks (filter with --lang)
   tags       List all unique tags
   entities   List all unique @entities
@@ -124,6 +124,7 @@ func cmdBacklinks(args []string, stdout, stderr io.Writer) error {
 
 func cmdTasks(args []string, stdout, stderr io.Writer) error {
 	fs, dir, asJSON := newFlagSet("tasks", stderr)
+	all := fs.Bool("all", false, "include tasks from historical inherit_last notes")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -132,7 +133,21 @@ func cmdTasks(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	tasks := idx.PendingTasks()
+
+	var latestDirs []string
+	if !*all {
+		cfg, err := creator.LoadConfig(*dir)
+		if err != nil {
+			return err
+		}
+		for _, nt := range cfg.Types {
+			if nt.InheritLast && nt.Dir != "" {
+				latestDirs = append(latestDirs, nt.Dir)
+			}
+		}
+	}
+
+	tasks := idx.PendingTasks(latestDirs...)
 	if *asJSON {
 		return writeJSON(stdout, nonNil(tasks))
 	}
