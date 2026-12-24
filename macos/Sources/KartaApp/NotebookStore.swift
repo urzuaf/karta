@@ -16,6 +16,8 @@ final class NotebookStore {
     private static let dirKey = "karta.notebookDir"
     private static let autoSaveKey = "karta.autoSaveOnSwitch"
     private let cli = KartaCLI()
+    private let watcher = FolderWatcher()
+    private var debounceTask: Task<Void, Never>?
 
     var notebookDir: String
     var autoSaveOnSwitch: Bool {
@@ -71,6 +73,7 @@ final class NotebookStore {
         let envDir = ProcessInfo.processInfo.environment["KARTA_DIR"] ?? ""
         self.notebookDir = stored.isEmpty ? envDir : stored
         self.autoSaveOnSwitch = defaults.object(forKey: Self.autoSaveKey) as? Bool ?? true
+        startWatching()
     }
 
     func chooseFolder() {
@@ -86,7 +89,38 @@ final class NotebookStore {
         selectedPath = nil
         editorText = ""
         savedText = ""
+        startWatching()
         Task { await refresh() }
+    }
+
+    private func startWatching() {
+        guard !notebookDir.isEmpty else {
+            watcher.stop()
+            return
+        }
+        watcher.start(path: notebookDir) { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.scheduleExternalRefresh()
+            }
+        }
+    }
+
+    private func scheduleExternalRefresh() {
+        debounceTask?.cancel()
+        debounceTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self else { return }
+            await self.refresh()
+            self.reloadSelectedIfClean()
+        }
+    }
+
+    private func reloadSelectedIfClean() {
+        guard !isDirty, let selectedPath, !notebookDir.isEmpty else { return }
+        let url = URL(fileURLWithPath: notebookDir).appendingPathComponent(selectedPath)
+        guard let diskText = try? String(contentsOf: url, encoding: .utf8), diskText != savedText else { return }
+        editorText = diskText
+        savedText = diskText
     }
 
     func refresh() async {

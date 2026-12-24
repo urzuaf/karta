@@ -28,14 +28,6 @@ struct ContentView: View {
                 }
                 .help("Nueva nota (⌘N)")
                 .disabled(store.notebookDir.isEmpty)
-
-                Button {
-                    Task { await store.refresh() }
-                } label: {
-                    Label("Refrescar", systemImage: "arrow.clockwise")
-                }
-                .help("Refrescar índice (⌘R)")
-                .disabled(store.notebookDir.isEmpty)
             }
         }
         .sheet(isPresented: $store.showNewNoteSheet) {
