@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var store: NotebookStore
+    @Namespace private var selectionNS
 
     var body: some View {
         NavigationSplitView {
@@ -11,6 +12,7 @@ struct ContentView: View {
         } detail: {
             editorPane
         }
+        .navigationTitle(store.navigationTitle)
         .toolbar {
             ToolbarItemGroup {
                 Button {
@@ -135,10 +137,10 @@ struct ContentView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(store.filteredNotes) { note in
                             let isSelected = store.selectedPath == note.path
-                            NoteRowView(note: note, isSelected: isSelected)
+                            NoteRowView(note: note, isSelected: isSelected, selectionNS: selectionNS)
                                 .contentShape(Rectangle())
                                 .onTapGesture {
-                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                    withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
                                         store.selectNote(path: note.path)
                                     }
                                 }
@@ -204,7 +206,7 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                             ForEach(store.currentBacklinks) { bl in
                                 Button(bl.title) {
-                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                    withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
                                         store.selectNote(path: bl.path)
                                     }
                                 }
@@ -217,9 +219,6 @@ struct ContentView: View {
                     }
                 }
             }
-            .id(note.path)
-            .transition(.opacity)
-            .animation(.easeInOut(duration: 0.16), value: store.selectedPath)
         } else {
             ContentUnavailableView {
                 Label(
@@ -322,38 +321,44 @@ struct SettingsView: View {
 private struct NoteRowView: View {
     let note: Note
     let isSelected: Bool
+    let selectionNS: Namespace.ID
 
     var body: some View {
-        HStack(spacing: 0) {
-            Rectangle()
-                .fill(isSelected ? Color.accentColor : .clear)
-                .frame(width: 6)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(note.title)
+                .font(.headline)
+                .lineLimit(1)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(note.title)
-                    .font(.headline)
-                    .lineLimit(1)
-
-                if let excerpt = note.excerpt, !excerpt.isEmpty {
-                    Text(excerpt)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-
-                Text(note.date ?? note.path)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
+            if let excerpt = note.excerpt, !excerpt.isEmpty {
+                Text(excerpt)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(note.date ?? note.path)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
         }
-        .background(isSelected ? Color.primary.opacity(0.07) : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.leading, 18)
+        .padding(.trailing, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isSelected {
+                HStack(spacing: 0) {
+                    Rectangle()
+                        .fill(Color.accentColor)
+                        .frame(width: 6)
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.07))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .matchedGeometryEffect(id: "selectedNoteCard", in: selectionNS)
+            }
+        }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .animation(.easeInOut(duration: 0.16), value: isSelected)
     }
 }

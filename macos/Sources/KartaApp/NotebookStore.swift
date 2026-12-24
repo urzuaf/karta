@@ -42,6 +42,21 @@ final class NotebookStore {
         return snapshot.notes.first { $0.path == selectedPath }
     }
 
+    var navigationTitle: String {
+        switch filter {
+        case .all:
+            return notebookDir.isEmpty ? "" : URL(fileURLWithPath: notebookDir).lastPathComponent
+        case .tasks:
+            return "Tareas pendientes"
+        case .folder(let dir):
+            return (dir as NSString).lastPathComponent
+        case .tag(let tag):
+            return "#\(tag)"
+        case .entity(let entity):
+            return "@\(entity)"
+        }
+    }
+
     var folderTree: [FolderNode] {
         FolderNode.buildTree(from: snapshot.dirs)
     }

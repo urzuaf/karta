@@ -11,7 +11,7 @@ struct KartaApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Karta") {
+        WindowGroup {
             ContentView(store: store)
                 .frame(minWidth: 820, minHeight: 520)
         }
