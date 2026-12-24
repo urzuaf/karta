@@ -14,10 +14,12 @@ import (
 var (
 	mdEngine         = goldmark.New(goldmark.WithExtensions(extension.GFM))
 	renderWikilinkRe = regexp.MustCompile(`\[\[([^\]|]+)(?:\|([^\]]+))?\]\]`)
+	calloutRe        = regexp.MustCompile(`(?s)<blockquote>\s*<p>\[!([A-Za-z]+)\](?:[ \t]*([^\n<]+))?(?:\n|<br\s*/?>)?(.*?)</blockquote>`)
 )
 
 // RenderHTML converts a Markdown note (stripping YAML frontmatter) into GFM HTML,
-// turning [[wikilinks]] outside code blocks into karta://note/<target> links.
+// turning [[wikilinks]] outside code blocks into karta://note/<target> links
+// and styling GitHub/Obsidian callouts (> [!INFO], > [!WARNING], etc.).
 func RenderHTML(content []byte) (string, error) {
 	parsed, _ := Parse("", content)
 	body := rewriteWikilinks(parsed.Body)
@@ -26,7 +28,29 @@ func RenderHTML(content []byte) (string, error) {
 	if err := mdEngine.Convert([]byte(body), &buf); err != nil {
 		return "", err
 	}
-	return buf.String(), nil
+	return styleCallouts(buf.String()), nil
+}
+
+func styleCallouts(html string) string {
+	return calloutRe.ReplaceAllStringFunc(html, func(block string) string {
+		m := calloutRe.FindStringSubmatch(block)
+		kind := strings.ToLower(m[1])
+		title := strings.TrimSpace(m[2])
+		if title == "" {
+			title = strings.ToUpper(kind)
+		}
+		rest := strings.TrimSpace(m[3])
+		// Close or drop leading empty </p> if the marker was on its own paragraph.
+		if strings.HasPrefix(rest, "</p>") {
+			rest = strings.TrimSpace(strings.TrimPrefix(rest, "</p>"))
+		} else if rest != "" {
+			rest = "<p>" + rest
+		}
+		return fmt.Sprintf(
+			`<div class="callout callout-%s"><div class="callout-title">%s</div><div class="callout-body">%s</div></div>`,
+			kind, title, rest,
+		)
+	})
 }
 
 func rewriteWikilinks(body string) string {

@@ -43,21 +43,25 @@ struct MarkdownPreview: NSViewRepresentable {
             decidePolicyFor navigationAction: WKNavigationAction,
             decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
         ) {
-            guard navigationAction.navigationType == .linkActivated,
-                  let url = navigationAction.request.url else {
+            guard let url = navigationAction.request.url else {
                 decisionHandler(.allow)
                 return
             }
 
-            if url.scheme == "karta", url.host == "note" {
-                let raw = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-                let target = raw.removingPercentEncoding ?? raw
-                onOpenWikilink(target)
+            let rawURL = url.absoluteString
+            if rawURL.hasPrefix("karta://note/") {
+                let encoded = String(rawURL.dropFirst("karta://note/".count))
+                let target = encoded.removingPercentEncoding ?? encoded
+                let handler = onOpenWikilink
+                Task { @MainActor in
+                    handler(target)
+                }
                 decisionHandler(.cancel)
                 return
             }
 
-            if url.scheme == "http" || url.scheme == "https" {
+            if navigationAction.navigationType == .linkActivated,
+               url.scheme == "http" || url.scheme == "https" {
                 NSWorkspace.shared.open(url)
                 decisionHandler(.cancel)
                 return
@@ -125,6 +129,30 @@ struct MarkdownPreview: NSViewRepresentable {
             border-left: 3px solid var(--accent);
             color: var(--muted);
           }
+          .callout {
+            margin: 1em 0;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border-left: 4px solid var(--accent);
+            background: rgba(10, 132, 255, 0.10);
+          }
+          .callout-title {
+            font-weight: 600;
+            font-size: 0.85em;
+            letter-spacing: 0.03em;
+            margin-bottom: 4px;
+            color: var(--accent);
+          }
+          .callout-body > :first-child { margin-top: 0; }
+          .callout-body > :last-child { margin-bottom: 0; }
+          .callout-warning { border-left-color: #ff9f0a; background: rgba(255, 159, 10, 0.12); }
+          .callout-warning .callout-title { color: #ff9f0a; }
+          .callout-caution, .callout-danger { border-left-color: #ff453a; background: rgba(255, 69, 58, 0.12); }
+          .callout-caution .callout-title, .callout-danger .callout-title { color: #ff453a; }
+          .callout-tip, .callout-success { border-left-color: #30d158; background: rgba(48, 209, 88, 0.12); }
+          .callout-tip .callout-title, .callout-success .callout-title { color: #30d158; }
+          .callout-important { border-left-color: #bf5af2; background: rgba(191, 90, 242, 0.12); }
+          .callout-important .callout-title { color: #bf5af2; }
           table {
             border-collapse: collapse;
             width: 100%;

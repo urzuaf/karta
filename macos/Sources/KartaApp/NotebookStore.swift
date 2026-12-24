@@ -222,12 +222,19 @@ final class NotebookStore {
     }
 
     func openWikilink(_ target: String) {
-        let clean = target.hasSuffix(".md") ? String(target.dropLast(3)) : target
-        if let match = snapshot.notes.first(where: { $0.path == clean + ".md" }) {
+        let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = trimmed.hasSuffix(".md") ? String(trimmed.dropLast(3)) : trimmed
+        let targetPath = clean + ".md"
+
+        if let match = snapshot.notes.first(where: { $0.path.caseInsensitiveCompare(targetPath) == .orderedSame }) {
             selectNote(path: match.path)
             return
         }
         if let match = snapshot.notes.first(where: { $0.slug.caseInsensitiveCompare(clean) == .orderedSame }) {
+            selectNote(path: match.path)
+            return
+        }
+        if let match = snapshot.notes.first(where: { $0.title.caseInsensitiveCompare(clean) == .orderedSame }) {
             selectNote(path: match.path)
         }
     }

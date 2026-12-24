@@ -23,6 +23,12 @@ func TestRenderHTML(t *testing.T) {
 		"",
 		"Ver [[arquitectura]] y [[clean-code|Clean Code]] pero no `[[inline]]`.",
 		"",
+		"> [!INFO]",
+		"> Dato importante de contexto.",
+		"",
+		"> [!WARNING] Cuidado",
+		"> No olvidar respaldar.",
+		"",
 		"```go",
 		"// [[fenced]]",
 		"```",
@@ -42,6 +48,12 @@ func TestRenderHTML(t *testing.T) {
 		`<a href="karta://note/clean-code">Clean Code</a>`,
 		"<code>[[inline]]</code>",
 		"// [[fenced]]",
+		`class="callout callout-info"`,
+		`<div class="callout-title">INFO</div>`,
+		"Dato importante de contexto.",
+		`class="callout callout-warning"`,
+		`<div class="callout-title">Cuidado</div>`,
+		"No olvidar respaldar.",
 	}
 	for _, want := range checks {
 		if !strings.Contains(html, want) {
