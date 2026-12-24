@@ -15,6 +15,7 @@ enum SidebarFilter: Hashable {
 final class NotebookStore {
     private static let dirKey = "karta.notebookDir"
     private static let autoSaveKey = "karta.autoSaveOnSwitch"
+    private static let previewModeKey = "karta.isPreviewMode"
     private let cli = KartaCLI()
     private let watcher = FolderWatcher()
     private var debounceTask: Task<Void, Never>?
@@ -35,7 +36,9 @@ final class NotebookStore {
     var isLoading = false
     var showNewNoteSheet = false
     var newNoteFolder = ""
-    var isPreviewMode = false
+    var isPreviewMode: Bool {
+        didSet { UserDefaults.standard.set(isPreviewMode, forKey: Self.previewModeKey) }
+    }
     var previewHTML = ""
 
     var isDirty: Bool { selectedPath != nil && editorText != savedText }
@@ -95,6 +98,7 @@ final class NotebookStore {
         let envDir = ProcessInfo.processInfo.environment["KARTA_DIR"] ?? ""
         self.notebookDir = stored.isEmpty ? envDir : stored
         self.autoSaveOnSwitch = defaults.object(forKey: Self.autoSaveKey) as? Bool ?? true
+        self.isPreviewMode = defaults.object(forKey: Self.previewModeKey) as? Bool ?? false
         startWatching()
     }
 
@@ -222,7 +226,9 @@ final class NotebookStore {
     }
 
     func openWikilink(_ target: String) {
-        let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        var trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        while trimmed.hasPrefix("./") { trimmed = String(trimmed.dropFirst(2)) }
+        while trimmed.hasPrefix("/") { trimmed = String(trimmed.dropFirst()) }
         let clean = trimmed.hasSuffix(".md") ? String(trimmed.dropLast(3)) : trimmed
         let targetPath = clean + ".md"
 
@@ -236,7 +242,13 @@ final class NotebookStore {
         }
         if let match = snapshot.notes.first(where: { $0.title.caseInsensitiveCompare(clean) == .orderedSame }) {
             selectNote(path: match.path)
+            return
         }
+        if let match = snapshot.notes.first(where: { $0.path.lowercased().hasSuffix("/" + targetPath.lowercased()) }) {
+            selectNote(path: match.path)
+            return
+        }
+        errorMessage = "Nota no encontrada: \(target)"
     }
 
     func saveCurrentNote() async {

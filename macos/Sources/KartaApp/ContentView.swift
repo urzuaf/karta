@@ -31,6 +31,17 @@ struct ContentView: View {
                 }
                 .help("Nueva nota (⌘N)")
                 .disabled(store.notebookDir.isEmpty)
+
+                Button {
+                    Task { await store.togglePreview() }
+                } label: {
+                    Label(
+                        store.isPreviewMode ? "Modo edición" : "Vista previa",
+                        systemImage: store.isPreviewMode ? "pencil" : "eye"
+                    )
+                }
+                .help(store.isPreviewMode ? "Cambiar a modo edición (⌘E)" : "Cambiar a vista previa (⌘E)")
+                .disabled(store.selectedPath == nil)
             }
         }
         .sheet(isPresented: $store.showNewNoteSheet) {
@@ -181,13 +192,6 @@ struct ContentView: View {
                         Text(note.path).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button {
-                        Task { await store.togglePreview() }
-                    } label: {
-                        Image(systemName: store.isPreviewMode ? "pencil" : "eye")
-                    }
-                    .buttonStyle(.borderless)
-                    .help(store.isPreviewMode ? "Editar Markdown (⌘E)" : "Vista previa (⌘E)")
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)

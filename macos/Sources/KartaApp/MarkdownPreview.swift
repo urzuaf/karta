@@ -12,7 +12,9 @@ struct MarkdownPreview: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> WKWebView {
-        let webView = WKWebView()
+        let config = WKWebViewConfiguration()
+        config.userContentController.add(context.coordinator, name: "kartaLink")
+        let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.setValue(false, forKey: "drawsBackground")
         return webView
@@ -29,13 +31,21 @@ struct MarkdownPreview: NSViewRepresentable {
         webView.loadHTMLString(fullHTML, baseURL: baseURL)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var onOpenWikilink: (String) -> Void
         var lastHTML: String = ""
         var lastBaseURL: URL?
 
         init(onOpenWikilink: @escaping (String) -> Void) {
             self.onOpenWikilink = onOpenWikilink
+        }
+
+        func userContentController(
+            _ userContentController: WKUserContentController,
+            didReceive message: WKScriptMessage
+        ) {
+            guard message.name == "kartaLink", let target = message.body as? String else { return }
+            onOpenWikilink(target)
         }
 
         func webView(
@@ -48,14 +58,7 @@ struct MarkdownPreview: NSViewRepresentable {
                 return
             }
 
-            let rawURL = url.absoluteString
-            if rawURL.hasPrefix("karta://note/") {
-                let encoded = String(rawURL.dropFirst("karta://note/".count))
-                let target = encoded.removingPercentEncoding ?? encoded
-                let handler = onOpenWikilink
-                Task { @MainActor in
-                    handler(target)
-                }
+            if url.scheme == "karta" {
                 decisionHandler(.cancel)
                 return
             }
@@ -170,7 +173,17 @@ struct MarkdownPreview: NSViewRepresentable {
           li input[type="checkbox"] { margin-right: 6px; }
         </style>
         </head>
-        <body>\(body)</body>
+        <body>\(body)
+        <script>
+          document.addEventListener('click', (e) => {
+            const a = e.target.closest('a[href^="karta://note/"]');
+            if (!a) return;
+            e.preventDefault();
+            const raw = a.getAttribute('href').slice('karta://note/'.length);
+            window.webkit.messageHandlers.kartaLink.postMessage(decodeURIComponent(raw));
+          });
+        </script>
+        </body>
         </html>
         """
     }
