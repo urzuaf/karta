@@ -198,6 +198,7 @@ final class NotebookStore {
     }
 
     func selectNote(path: String, recordHistory: Bool = true) {
+        pendingScrollLine = nil
         if recordHistory, let current = selectedPath, current != path {
             backStack.append(current)
             forwardStack.removeAll()

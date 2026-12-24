@@ -48,7 +48,7 @@ final class EditorBridge {
         let targetRange = ns.lineRange(for: NSRange(location: min(index, ns.length), length: 0))
         tv.scrollRangeToVisible(targetRange)
         tv.setSelectedRange(targetRange)
-        tv.showFindIndicator(for: targetRange)
+        tv.window?.makeFirstResponder(tv)
     }
 }
 

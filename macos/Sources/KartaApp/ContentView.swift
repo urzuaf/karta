@@ -214,10 +214,11 @@ struct ContentView: View {
             Task { await store.runSearch() }
         }
         .onChange(of: store.pendingScrollLine) { _, line in
-            guard let line, !store.isPreviewMode else { return }
+            guard let line else { return }
+            store.pendingScrollLine = nil
+            guard !store.isPreviewMode else { return }
             DispatchQueue.main.async {
                 editorBridge.scrollToLine(line)
-                store.pendingScrollLine = nil
             }
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
