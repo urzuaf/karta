@@ -57,6 +57,7 @@ struct Note: Codable, Identifiable, Hashable, Sendable {
     let title: String
     let date: String?
     let tags: [String]?
+    let excerpt: String?
     let entities: [String]?
     let links: [String]?
 }

@@ -131,25 +131,26 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                 }
             } else {
-                List(store.filteredNotes, selection: Binding(
-                    get: { store.selectedPath },
-                    set: { if let path = $0 { store.selectNote(path: path) } }
-                )) { note in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(note.title).font(.headline).lineLimit(1)
-                        Text(note.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    .tag(note.path)
-                    .draggable(note.path)
-                    .contextMenu {
-                        if !store.snapshot.dirs.isEmpty {
-                            Menu("Mover a…") {
-                                ForEach(store.snapshot.dirs, id: \.self) { dir in
-                                    Button(dir) {
-                                        Task { await store.moveNote(path: note.path, toFolder: dir) }
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(store.filteredNotes) { note in
+                            let isSelected = store.selectedPath == note.path
+                            NoteRowView(note: note, isSelected: isSelected)
+                                .contentShape(Rectangle())
+                                .onTapGesture { store.selectNote(path: note.path) }
+                                .draggable(note.path)
+                                .contextMenu {
+                                    if !store.snapshot.dirs.isEmpty {
+                                        Menu("Mover a…") {
+                                            ForEach(store.snapshot.dirs, id: \.self) { dir in
+                                                Button(dir) {
+                                                    Task { await store.moveNote(path: note.path, toFolder: dir) }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
-                            }
+                            Divider().opacity(0.35).padding(.leading, 12)
                         }
                     }
                 }
@@ -306,5 +307,40 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 460, height: 150)
+    }
+}
+
+private struct NoteRowView: View {
+    let note: Note
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(isSelected ? Color.accentColor : .clear)
+                .frame(width: 3)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(note.title)
+                    .font(.headline)
+                    .lineLimit(1)
+
+                if let excerpt = note.excerpt, !excerpt.isEmpty {
+                    Text(excerpt)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+
+                Text(note.date ?? note.path)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(isSelected ? Color.primary.opacity(0.07) : Color.clear)
     }
 }
