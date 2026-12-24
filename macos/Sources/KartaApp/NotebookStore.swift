@@ -354,8 +354,8 @@ final class NotebookStore {
         }
     }
 
-    func confirmDelete() async {
-        guard let note = pendingDeleteNote, !notebookDir.isEmpty else { return }
+    func deleteNote(_ note: Note) async {
+        guard !notebookDir.isEmpty else { return }
         pendingDeleteNote = nil
         do {
             try await cli.delete(dir: notebookDir, path: note.path)

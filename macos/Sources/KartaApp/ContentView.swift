@@ -73,10 +73,10 @@ struct ContentView: View {
                 set: { if !$0 { store.pendingDeleteNote = nil } }
             ),
             presenting: store.pendingDeleteNote
-        ) { _ in
+        ) { note in
             Button("Cancelar", role: .cancel) { store.pendingDeleteNote = nil }
             Button("Eliminar", role: .destructive) {
-                Task { await store.confirmDelete() }
+                Task { await store.deleteNote(note) }
             }
         } message: { note in
             Text("Se eliminará permanentemente \"\(note.title)\" (\(note.path)).")
