@@ -23,19 +23,39 @@ final class FolderIconStore {
     }
 
     func icon(for relPath: String, in notebookDir: String) -> String {
-        let key = stableKey(for: relPath, in: notebookDir)
-        return mapping[key] ?? mapping[relPath] ?? "folder"
+        explicitIcon(for: relPath, in: notebookDir) ?? inheritedIcon(for: relPath, in: notebookDir)
     }
 
     func setIcon(_ symbol: String?, for relPath: String, in notebookDir: String) {
         let key = stableKey(for: relPath, in: notebookDir)
-        if let symbol, symbol != "folder" {
-            mapping[key] = symbol
+        if let symbol {
+            if symbol == "folder" && inheritedIcon(for: relPath, in: notebookDir) == "folder" {
+                mapping.removeValue(forKey: key)
+                mapping.removeValue(forKey: relPath)
+            } else {
+                mapping[key] = symbol
+            }
         } else {
             mapping.removeValue(forKey: key)
             mapping.removeValue(forKey: relPath)
         }
         UserDefaults.standard.set(mapping, forKey: Self.defaultsKey)
+    }
+
+    private func explicitIcon(for relPath: String, in notebookDir: String) -> String? {
+        let key = stableKey(for: relPath, in: notebookDir)
+        return mapping[key] ?? mapping[relPath]
+    }
+
+    private func inheritedIcon(for relPath: String, in notebookDir: String) -> String {
+        var parent = (relPath as NSString).deletingLastPathComponent
+        while !parent.isEmpty && parent != "." {
+            if let icon = explicitIcon(for: parent, in: notebookDir) {
+                return icon
+            }
+            parent = (parent as NSString).deletingLastPathComponent
+        }
+        return "folder"
     }
 
     private func stableKey(for relPath: String, in notebookDir: String) -> String {

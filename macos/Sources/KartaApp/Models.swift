@@ -156,6 +156,20 @@ struct MoveResult: Codable, Sendable {
     }
 }
 
+struct RenameResult: Codable, Sendable {
+    let oldPath: String
+    let newPath: String
+    let fullPath: String
+    let updatedLinks: Int
+
+    enum CodingKeys: String, CodingKey {
+        case oldPath = "old_path"
+        case newPath = "new_path"
+        case fullPath = "full_path"
+        case updatedLinks = "updated_links"
+    }
+}
+
 struct TypeDefinition: Codable, Identifiable, Hashable, Sendable {
     var id: String { name }
     var name: String

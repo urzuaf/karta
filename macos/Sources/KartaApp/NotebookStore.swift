@@ -53,6 +53,7 @@ final class NotebookStore {
     var newNoteFolder = ""
     var showNewFolderSheet = false
     var newFolderParent = ""
+    var pendingRenameNote: Note?
     var pendingDeleteNote: Note?
     var pendingDeleteFolder: String?
     var typeDefinitions: [TypeDefinition] = []
@@ -333,17 +334,6 @@ final class NotebookStore {
         }
     }
 
-    func openDaily() async {
-        guard !notebookDir.isEmpty else { return }
-        do {
-            let res = try await cli.daily(dir: notebookDir)
-            await refresh()
-            selectNote(path: res.path)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
     func openNewNoteSheet(inFolder folder: String? = nil) {
         if let folder {
             newNoteFolder = folder
@@ -389,6 +379,26 @@ final class NotebookStore {
             await refresh()
             if wasSelected {
                 selectNote(path: res.newPath)
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func renameNote(path: String, newName: String) async {
+        guard !notebookDir.isEmpty else { return }
+        if isDirty, selectedPath == path {
+            await saveCurrentNote()
+        }
+        pendingRenameNote = nil
+        do {
+            let res = try await cli.rename(dir: notebookDir, src: path, newName: newName)
+            backStack = backStack.map { $0 == res.oldPath ? res.newPath : $0 }
+            forwardStack = forwardStack.map { $0 == res.oldPath ? res.newPath : $0 }
+            let wasSelected = (selectedPath == res.oldPath)
+            await refresh()
+            if wasSelected {
+                selectNote(path: res.newPath, recordHistory: false)
             }
         } catch {
             errorMessage = error.localizedDescription

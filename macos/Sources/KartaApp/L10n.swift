@@ -39,6 +39,10 @@ enum L10nKey: Hashable, Sendable {
     case nextNoteTooltip
     case newNote
     case saveNote
+    case renameNoteEllipsis
+    case renameNoteTitle
+    case renameAction
+    case noteFileNamePlaceholder
     case deleteNoteEllipsis
     case searchInNotebook
     case editMode
@@ -137,6 +141,10 @@ enum L10n {
             .nextNoteTooltip: "Nota siguiente (⌘])",
             .newNote: "Nueva nota",
             .saveNote: "Guardar nota",
+            .renameNoteEllipsis: "Renombrar…",
+            .renameNoteTitle: "Renombrar nota",
+            .renameAction: "Renombrar",
+            .noteFileNamePlaceholder: "Nuevo nombre de archivo",
             .deleteNoteEllipsis: "Eliminar nota…",
             .searchInNotebook: "Buscar en el notebook",
             .editMode: "Modo edición",
@@ -226,6 +234,10 @@ enum L10n {
             .nextNoteTooltip: "Next note (⌘])",
             .newNote: "New Note",
             .saveNote: "Save Note",
+            .renameNoteEllipsis: "Rename…",
+            .renameNoteTitle: "Rename Note",
+            .renameAction: "Rename",
+            .noteFileNamePlaceholder: "New filename",
             .deleteNoteEllipsis: "Delete Note…",
             .searchInNotebook: "Search Notebook",
             .editMode: "Edit Mode",

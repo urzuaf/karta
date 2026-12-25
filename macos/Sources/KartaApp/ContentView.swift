@@ -61,6 +61,9 @@ struct ContentView: View {
         .sheet(isPresented: $store.showNewFolderSheet) {
             NewFolderSheet(store: store)
         }
+        .sheet(item: $store.pendingRenameNote) { note in
+            RenameNoteSheet(store: store, note: note)
+        }
         .alert(
             store.t(.deleteFolderConfirmTitle),
             isPresented: Binding(
@@ -130,9 +133,12 @@ struct ContentView: View {
                         Button {
                             store.openNewFolderSheet()
                         } label: {
-                            Image(systemName: "plus")
+                            Image(systemName: "folder.badge.plus")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
+                        .padding(.trailing, 8)
                         .help(store.t(.newFolder))
                     }
                 }
@@ -228,6 +234,9 @@ struct ContentView: View {
                                     }
                                     .draggable(note.path)
                                     .contextMenu {
+                                        Button(store.t(.renameNoteEllipsis)) {
+                                            store.pendingRenameNote = note
+                                        }
                                         if !store.snapshot.dirs.isEmpty {
                                             Menu(store.t(.moveTo)) {
                                                 ForEach(store.snapshot.dirs, id: \.self) { dir in
@@ -572,6 +581,47 @@ private struct NewFolderSheet: View {
     }
 }
 
+private struct RenameNoteSheet: View {
+    @Bindable var store: NotebookStore
+    let note: Note
+    @State private var name: String
+
+    init(store: NotebookStore, note: Note) {
+        self.store = store
+        self.note = note
+        let base = URL(fileURLWithPath: note.path).deletingPathExtension().lastPathComponent
+        self._name = State(initialValue: base)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(store.t(.renameNoteTitle))
+                .font(.headline)
+
+            TextField(store.t(.noteFileNamePlaceholder), text: $name)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { submit() }
+
+            HStack {
+                Spacer()
+                Button(store.t(.cancel)) { store.pendingRenameNote = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button(store.t(.renameAction)) { submit() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 340)
+    }
+
+    private func submit() {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        Task { await store.renameNote(path: note.path, newName: clean) }
+    }
+}
+
 private struct NewNoteSheet: View {
     @Bindable var store: NotebookStore
     @State private var selectedType: String = ""
@@ -745,23 +795,15 @@ private struct FolderTreeRow: View {
     let node: FolderNode
     @Bindable var store: NotebookStore
     @Binding var expandedFolders: Set<String>
+    var level: Int = 0
     @State private var showIconPicker = false
 
     private var hasChildren: Bool { !(node.children ?? []).isEmpty }
     private var isSelected: Bool { store.filter == .folder(node.path) }
     private var iconName: String { store.folderIcons.icon(for: node.path, in: store.notebookDir) }
 
-    private var isExpanded: Binding<Bool> {
-        Binding(
-            get: { expandedFolders.contains(node.path) },
-            set: { open in
-                if open {
-                    expandedFolders.insert(node.path)
-                } else if !hasSelectedDescendant {
-                    expandedFolders.remove(node.path)
-                }
-            }
-        )
+    private var isExpanded: Bool {
+        expandedFolders.contains(node.path)
     }
 
     private var hasSelectedDescendant: Bool {
@@ -770,31 +812,51 @@ private struct FolderTreeRow: View {
     }
 
     var body: some View {
-        if hasChildren {
-            DisclosureGroup(isExpanded: isExpanded) {
-                ForEach(node.children ?? []) { child in
-                    FolderTreeRow(node: child, store: store, expandedFolders: $expandedFolders)
-                }
-            } label: {
-                rowLabel
-            }
+        rowLabel
+            .id(node.path)
             .listRowBackground(sidebarRowHighlight(isSelected))
-        } else {
-            rowLabel
-                .listRowBackground(sidebarRowHighlight(isSelected))
+
+        if hasChildren && isExpanded {
+            ForEach(node.children ?? []) { child in
+                FolderTreeRow(
+                    node: child,
+                    store: store,
+                    expandedFolders: $expandedFolders,
+                    level: level + 1
+                )
+            }
         }
     }
 
     private var rowLabel: some View {
-        Label {
-            Text(node.name).fontWeight(isSelected ? .medium : .regular)
-        } icon: {
+        HStack(spacing: 6) {
             Image(systemName: iconName)
                 .foregroundStyle(isSelected ? KartaBrand.accent : .secondary)
+                .frame(width: 16, alignment: .center)
+
+            Text(node.name)
+                .fontWeight(isSelected ? .medium : .regular)
+                .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            if hasChildren {
+                Button {
+                    toggleExpanded()
+                } label: {
+                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { handleTap() }
+        .padding(.leading, CGFloat(level) * 14)
+        .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { handleTap() }
             .contextMenu {
                 Button(store.t(.newNoteHere)) {
                     store.openNewNoteSheet(inFolder: node.path)
@@ -821,6 +883,16 @@ private struct FolderTreeRow: View {
                 Task { await store.moveNote(path: notePath, toFolder: node.path) }
                 return true
             }
+    }
+
+    private func toggleExpanded() {
+        if expandedFolders.contains(node.path) {
+            if !hasSelectedDescendant {
+                expandedFolders.remove(node.path)
+            }
+        } else {
+            expandedFolders.insert(node.path)
+        }
     }
 
     private func handleTap() {
