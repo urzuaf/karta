@@ -33,16 +33,7 @@ type TypeDefinition struct {
 	Tags            []string `json:"tags"`
 }
 
-const starterConfigYAML = `types:
-  note:
-    dir: notes
-    filename: "{{.Date}}-{{.Slug}}.md"
-  daily:
-    dir: daily
-    filename: "{{.Date}}.md"
-    inherit_last: true
-    tags: [daily]
-`
+const starterConfigYAML = "types: {}\n"
 
 // LoadConfig reads .karta/config.yaml from root. If missing, returns an empty Config.
 func LoadConfig(root string) (Config, error) {

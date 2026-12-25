@@ -43,11 +43,8 @@ func TestLoadConfig(t *testing.T) {
 		if err != nil {
 			t.Fatalf("LoadConfig after init: %v", err)
 		}
-		if _, ok := cfg.Types["note"]; !ok {
-			t.Errorf("expected starter 'note' type")
-		}
-		if daily, ok := cfg.Types["daily"]; !ok || !daily.InheritLast {
-			t.Errorf("expected starter 'daily' type with inherit_last=true")
+		if len(cfg.Types) != 0 {
+			t.Errorf("expected empty Types from agnostic InitConfig, got %+v", cfg.Types)
 		}
 
 		_, createdAgain, err := InitConfig(root)
@@ -89,12 +86,14 @@ func TestCreate(t *testing.T) {
 
 	initStarter := func(t *testing.T, root string) Config {
 		t.Helper()
-		if _, _, err := InitConfig(root); err != nil {
-			t.Fatalf("InitConfig: %v", err)
+		cfg := Config{
+			Types: map[string]NoteType{
+				"note":  {Dir: "notes", Filename: "{{.Date}}-{{.Slug}}.md"},
+				"daily": {Dir: "daily", Filename: "{{.Date}}.md", InheritLast: true, Tags: []string{"daily"}},
+			},
 		}
-		cfg, err := LoadConfig(root)
-		if err != nil {
-			t.Fatalf("LoadConfig: %v", err)
+		if err := SaveConfig(root, cfg); err != nil {
+			t.Fatalf("SaveConfig: %v", err)
 		}
 		return cfg
 	}
