@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#24664B"/>
+      <stop offset="100%" stop-color="#133A2B"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="0.55">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="emblem">
+      <rect width="512" height="512" fill="black"/>
+      <g transform="translate(56 56) scale(0.78125)">
+        <!-- Lower book -->
+        <path d="M246 422 L372 401 C365 413, 365 428, 372 438 L246 460 Z" fill="black" stroke="white" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M292 429 L362 417 M314 436 L362 428" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M108 398 L136 392 L378 399 C383 400, 383 405, 378 406 L246 426 L108 402 Z" fill="white"/>
+        <path d="M108 398 L248 422 C239 434, 239 449, 248 461 L108 436 C91 431, 91 403, 108 398 Z" fill="white" stroke="white" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M116 402 L130 405 C123 416, 123 428, 130 438 L116 435 C108 425, 108 412, 116 402 Z" fill="black"/>
+        <path d="M114 401 L240 423" fill="none" stroke="black" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M246 461 L378 438" fill="none" stroke="white" stroke-width="7" stroke-linecap="round"/>
+
+        <!-- Upper book -->
+        <path d="M244 382 L354 364 C348 374, 348 386, 354 395 L244 414 Z" fill="black" stroke="white" stroke-width="5.5" stroke-linejoin="round"/>
+        <path d="M134 361 L246 382 C238 392, 238 405, 246 415 L134 395 C120 391, 120 365, 134 361 Z" fill="black" stroke="white" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M148 364 C141 373, 141 387, 148 397" fill="none" stroke="white" stroke-width="6"/>
+        <path d="M132 361 C170 353, 206 348, 240 347 L360 365 C364 366, 364 370, 360 371 L246 387 L132 366 C126 365, 126 362, 132 361 Z" fill="white"/>
+        <path d="M246 415 L360 395" fill="none" stroke="white" stroke-width="6.5" stroke-linecap="round"/>
+
+        <!-- Raven -->
+        <path d="M76 126 C86 108, 108 99, 134 98 C148 84, 172 80, 194 87 C214 94, 226 112, 236 130 C244 144, 252 152, 268 160 C294 174, 316 194, 332 214 C356 230, 380 248, 394 266 C396 270, 390 272, 382 271 C412 288, 438 308, 452 324 C454 328, 446 330, 434 327 C420 323, 408 318, 396 312 C420 330, 442 350, 458 368 C461 372, 452 378, 436 373 C428 370, 420 365, 412 358 C417 365, 422 370, 424 373 C412 374, 394 366, 376 350 C360 336, 346 322, 336 314 C322 312, 308 310, 294 309 C296 318, 294 325, 286 330 L266 360 L255 358 L272 328 C268 320, 265 312, 260 307 C256 306, 253 305, 250 304 C252 312, 250 320, 242 325 L214 352 L202 350 L230 320 C226 310, 222 302, 218 296 C182 276, 158 244, 148 206 L145 218 C138 204, 136 188, 140 170 C143 152, 138 138, 124 134 C108 131, 92 130, 76 126 Z" fill="white"/>
+        <circle cx="160" cy="108" r="5.5" fill="black"/>
+        <path d="M226 168 C190 172, 184 216, 224 252 C242 268, 260 276, 276 280 C258 272, 240 260, 226 244 C194 210, 198 176, 226 168 Z" fill="black"/>
+        <path d="M284 236 C314 256, 344 268, 372 271 C346 263, 316 250, 284 236 Z" fill="black"/>
+        <path d="M268 256 C306 278, 352 296, 396 308 C354 290, 308 272, 268 256 Z" fill="black"/>
+        <path d="M216 368 C224 360, 236 359, 248 361 C254 358, 258 352, 262 346" fill="none" stroke="black" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M265 361 C273 362, 281 359, 288 365" fill="none" stroke="black" stroke-width="3" stroke-linecap="round"/>
+      </g>
+    </mask>
+  </defs>
+
+  <rect x="40" y="40" width="432" height="432" rx="96" fill="url(#bg)"/>
+  <rect x="42" y="42" width="428" height="428" rx="94" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  <rect width="512" height="512" fill="#F5F3EE" mask="url(#emblem)"/>
+</svg>
