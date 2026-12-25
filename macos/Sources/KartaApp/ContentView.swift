@@ -417,9 +417,8 @@ struct ContentView: View {
             }
         } else {
             VStack(spacing: 14) {
-                RavenLogo()
-                    .foregroundStyle(KartaBrand.accent.opacity(0.28))
-                    .frame(width: 68, height: 68)
+                RavenLogo(color: KartaBrand.accent.opacity(0.32))
+                    .frame(width: 84, height: 84)
 
                 VStack(spacing: 4) {
                     Text(store.notebookDir.isEmpty ? store.t(.openNotebookTitle) : store.t(.selectNoteTitle))
