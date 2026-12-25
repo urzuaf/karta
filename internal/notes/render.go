@@ -7,12 +7,21 @@ import (
 	"regexp"
 	"strings"
 
+	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
+	highlighting "github.com/yuin/goldmark-highlighting/v2"
 )
 
 var (
-	mdEngine         = goldmark.New(goldmark.WithExtensions(extension.GFM))
+	mdEngine = goldmark.New(
+		goldmark.WithExtensions(
+			extension.GFM,
+			highlighting.NewHighlighting(
+				highlighting.WithFormatOptions(chromahtml.WithClasses(true)),
+			),
+		),
+	)
 	renderWikilinkRe = regexp.MustCompile(`\[\[([^\]|]+)(?:\|([^\]]+))?\]\]`)
 	renderEntityRe   = regexp.MustCompile(`(^|[^a-zA-Z0-9/_])@([a-zA-Z0-9_-]+)`)
 	calloutRe        = regexp.MustCompile(`(?s)<blockquote>\s*<p>\[!([A-Za-z]+)\](?:[ \t]*([^\n<]+))?(?:\n|<br\s*/?>)?(.*?)</blockquote>`)

@@ -31,7 +31,7 @@ func TestRenderHTML(t *testing.T) {
 		"> No olvidar respaldar.",
 		"",
 		"```go",
-		"// [[fenced]] @fenced",
+		"func hi() {} // [[fenced]] @fenced",
 		"```",
 	}, "\n")
 
@@ -50,6 +50,7 @@ func TestRenderHTML(t *testing.T) {
 		`<a href="karta://entity/juan">@juan</a>`,
 		"<code>[[inline]]</code>",
 		"<code>@decorator</code>",
+		`class="chroma"`,
 		"// [[fenced]] @fenced",
 		`class="callout callout-info"`,
 		`<div class="callout-title">INFO</div>`,
