@@ -430,6 +430,24 @@ final class NotebookStore {
         }
     }
 
+    func copyFullPath(relativePath: String) {
+        guard !notebookDir.isEmpty else { return }
+        let fullPath = URL(fileURLWithPath: notebookDir)
+            .appendingPathComponent(relativePath)
+            .standardizedFileURL
+            .path
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(fullPath, forType: .string)
+    }
+
+    func revealInFinder(relativePath: String) {
+        guard !notebookDir.isEmpty else { return }
+        let url = URL(fileURLWithPath: notebookDir)
+            .appendingPathComponent(relativePath)
+            .standardizedFileURL
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
     func deleteNote(_ note: Note) async {
         guard !notebookDir.isEmpty else { return }
         pendingDeleteNote = nil

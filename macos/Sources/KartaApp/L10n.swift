@@ -61,6 +61,8 @@ enum L10nKey: Hashable, Sendable {
     case clearFilterTooltip
     case filterPlaceholderPrefix
     case moveTo
+    case copyPath
+    case revealInFinder
     case backlinks
 
     // Empty states
@@ -162,6 +164,8 @@ enum L10n {
             .clearFilterTooltip: "Quitar filtro",
             .filterPlaceholderPrefix: "Filtrar",
             .moveTo: "Mover a…",
+            .copyPath: "Copiar ruta",
+            .revealInFinder: "Mostrar en Finder",
             .backlinks: "Backlinks:",
 
             .openNotebookTitle: "Abre un notebook",
@@ -255,6 +259,8 @@ enum L10n {
             .clearFilterTooltip: "Clear filter",
             .filterPlaceholderPrefix: "Filter",
             .moveTo: "Move to…",
+            .copyPath: "Copy Path",
+            .revealInFinder: "Reveal in Finder",
             .backlinks: "Backlinks:",
 
             .openNotebookTitle: "Open a Notebook",

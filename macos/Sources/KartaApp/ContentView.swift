@@ -245,6 +245,13 @@ struct ContentView: View {
                                             }
                                         }
                                         Divider()
+                                        Button(store.t(.copyPath)) {
+                                            store.copyFullPath(relativePath: note.path)
+                                        }
+                                        Button(store.t(.revealInFinder)) {
+                                            store.revealInFinder(relativePath: note.path)
+                                        }
+                                        Divider()
                                         Button(store.t(.deleteNoteEllipsis), role: .destructive) {
                                             store.pendingDeleteNote = note
                                         }
@@ -862,6 +869,13 @@ private struct FolderTreeRow: View {
                 }
                 Button(store.t(.changeIcon)) {
                     showIconPicker = true
+                }
+                Divider()
+                Button(store.t(.copyPath)) {
+                    store.copyFullPath(relativePath: node.path)
+                }
+                Button(store.t(.revealInFinder)) {
+                    store.revealInFinder(relativePath: node.path)
                 }
                 Divider()
                 Button(store.t(.deleteFolder), role: .destructive) {
