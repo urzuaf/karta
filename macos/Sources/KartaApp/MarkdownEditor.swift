@@ -52,7 +52,7 @@ final class EditorBridge {
 
         // Subtle accent-colored pulse on the line, fading out cleanly.
         if let storage = tv.textStorage, NSMaxRange(targetRange) <= storage.length {
-            let tint = NSColor.controlAccentColor.withAlphaComponent(0.18)
+            let tint = KartaBrand.accentNSColor.withAlphaComponent(0.18)
             storage.addAttribute(.backgroundColor, value: tint, range: targetRange)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak tv] in
                 guard let storage = tv?.textStorage, NSMaxRange(targetRange) <= storage.length else { return }
@@ -90,7 +90,7 @@ struct MarkdownEditor: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.font = .monospacedSystemFont(ofSize: 13.5, weight: .regular)
         textView.textColor = .labelColor
-        textView.insertionPointColor = .controlAccentColor
+        textView.insertionPointColor = KartaBrand.accentNSColor
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 12, height: 12)
         textView.isVerticallyResizable = true

@@ -69,8 +69,8 @@ struct FolderIconPicker: View {
                     } label: {
                         Image(systemName: symbol)
                             .frame(width: 28, height: 28)
-                            .background(isActive ? Color.accentColor.opacity(0.2) : Color.clear)
-                            .foregroundStyle(isActive ? Color.accentColor : .primary)
+                            .background(isActive ? KartaBrand.accent.opacity(0.2) : Color.clear)
+                            .foregroundStyle(isActive ? KartaBrand.accent : .primary)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
                     .buttonStyle(.plain)

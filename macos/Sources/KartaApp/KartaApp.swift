@@ -7,6 +7,7 @@ struct KartaApp: App {
 
     init() {
         NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.applicationIconImage = KartaBrand.makeAppIcon()
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 
@@ -14,6 +15,7 @@ struct KartaApp: App {
         WindowGroup {
             ContentView(store: store)
                 .frame(minWidth: 820, minHeight: 520)
+                .tint(KartaBrand.accent)
         }
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -76,6 +78,7 @@ struct KartaApp: App {
 
         Settings {
             SettingsView(store: store)
+                .tint(KartaBrand.accent)
         }
     }
 }

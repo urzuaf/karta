@@ -119,7 +119,10 @@ struct MarkdownPreview: NSViewRepresentable {
             --muted: #6e6e73;
             --border: rgba(128,128,128,0.22);
             --code-bg: rgba(128,128,128,0.10);
-            --accent: #0a84ff;
+            --accent: #2E7D5B;
+            --accent-soft: rgba(46, 125, 91, 0.12);
+            --accent-soft-hover: rgba(46, 125, 91, 0.21);
+            --accent-pulse: rgba(46, 125, 91, 0.24);
             --syn-kw: #9b2393;
             --syn-str: #c41a16;
             --syn-com: #6c7986;
@@ -133,6 +136,10 @@ struct MarkdownPreview: NSViewRepresentable {
               --muted: #98989d;
               --border: rgba(255,255,255,0.14);
               --code-bg: rgba(255,255,255,0.08);
+              --accent: #47A87E;
+              --accent-soft: rgba(71, 168, 126, 0.16);
+              --accent-soft-hover: rgba(71, 168, 126, 0.26);
+              --accent-pulse: rgba(71, 168, 126, 0.26);
               --syn-kw: #fc5fa3;
               --syn-str: #fc6a5d;
               --syn-com: #6c7986;
@@ -153,20 +160,21 @@ struct MarkdownPreview: NSViewRepresentable {
           }
           body > :first-child { margin-top: 0; }
           h1, h2, h3, h4 { line-height: 1.3; margin-top: 1.4em; margin-bottom: 0.5em; }
-          h1 { font-size: 1.8em; border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
-          h2 { font-size: 1.35em; }
+          h1, h2 { font-family: ui-serif, "New York", Georgia, serif; letter-spacing: -0.015em; }
+          h1 { font-size: 1.85em; border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
+          h2 { font-size: 1.4em; }
           a { color: var(--accent); text-decoration: none; }
           a:hover { text-decoration: underline; }
           a[href^="karta://note/"] {
             color: var(--accent);
-            background: rgba(10, 132, 255, 0.13);
+            background: var(--accent-soft);
             padding: 1px 6px;
             border-radius: 5px;
             font-weight: 500;
             text-decoration: none;
           }
           a[href^="karta://note/"]:hover {
-            background: rgba(10, 132, 255, 0.22);
+            background: var(--accent-soft-hover);
             text-decoration: none;
           }
           a[href^="karta://entity/"] {
@@ -179,11 +187,11 @@ struct MarkdownPreview: NSViewRepresentable {
           }
           a[href^="karta://entity/"]:hover {
             color: var(--accent);
-            background: rgba(10, 132, 255, 0.14);
+            background: var(--accent-soft);
             text-decoration: none;
           }
           @keyframes kartaPulse {
-            0% { background-color: rgba(10, 132, 255, 0.22); }
+            0% { background-color: var(--accent-pulse); }
             100% { background-color: transparent; }
           }
           .karta-task-flash {
@@ -221,7 +229,7 @@ struct MarkdownPreview: NSViewRepresentable {
             padding: 10px 14px;
             border-radius: 8px;
             border-left: 4px solid var(--accent);
-            background: rgba(10, 132, 255, 0.10);
+            background: var(--accent-soft);
           }
           .callout-title {
             font-weight: 600;

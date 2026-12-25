@@ -303,10 +303,10 @@ struct ContentView: View {
                 Image(systemName: "xmark.circle.fill")
             }
             .font(.caption.weight(.medium))
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(KartaBrand.accent)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Color.accentColor.opacity(0.14))
+            .background(KartaBrand.accent.opacity(0.14))
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -326,10 +326,10 @@ struct ContentView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(KartaBrand.accent)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(Color.accentColor.opacity(0.12))
+                                .background(KartaBrand.accent.opacity(0.12))
                                 .clipShape(Capsule())
                             }
                             Spacer()
@@ -414,20 +414,49 @@ struct ContentView: View {
                 }
             }
         } else {
-            ContentUnavailableView {
-                Label(
-                    store.notebookDir.isEmpty ? store.t(.openNotebookTitle) : store.t(.selectNoteTitle),
-                    systemImage: "doc.text"
-                )
-            } description: {
-                Text(store.notebookDir.isEmpty ? store.t(.openNotebookDesc) : store.t(.selectNoteDesc))
-            } actions: {
+            VStack(spacing: 14) {
+                RavenLogo()
+                    .fill(KartaBrand.accent.opacity(0.28))
+                    .frame(width: 56, height: 56)
+
+                VStack(spacing: 4) {
+                    Text(store.notebookDir.isEmpty ? store.t(.openNotebookTitle) : store.t(.selectNoteTitle))
+                        .font(.title3.weight(.semibold))
+                    Text(store.notebookDir.isEmpty ? store.t(.openNotebookDesc) : store.t(.selectNoteDesc))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+
                 if store.notebookDir.isEmpty {
                     Button(store.t(.openNotebookEllipsis)) { store.chooseFolder() }
                         .buttonStyle(.borderedProminent)
+                        .padding(.top, 4)
+                } else {
+                    HStack(spacing: 8) {
+                        shortcutBadge("⌘N", help: store.t(.newNote))
+                        Text("·").foregroundStyle(.quaternary)
+                        shortcutBadge("⇧⌘F", help: store.t(.searchInNotebook))
+                        Text("·").foregroundStyle(.quaternary)
+                        shortcutBadge("⌘E", help: store.t(.previewMode))
+                    }
+                    .padding(.top, 6)
                 }
             }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private func shortcutBadge(_ keys: String, help: String) -> some View {
+        Text(keys)
+            .font(.caption.monospaced())
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Color.primary.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .help(help)
     }
 
     private var wikilinkSuggestions: [WikilinkSuggestion] {
@@ -602,7 +631,7 @@ private struct TaskRowView: View {
             if isSelected {
                 HStack(spacing: 0) {
                     Rectangle()
-                        .fill(Color.accentColor)
+                        .fill(KartaBrand.accent)
                         .frame(width: 4)
                     Rectangle()
                         .fill(Color.primary.opacity(0.07))
@@ -646,7 +675,7 @@ private struct NoteRowView: View {
             if isSelected {
                 HStack(spacing: 0) {
                     Rectangle()
-                        .fill(Color.accentColor)
+                        .fill(KartaBrand.accent)
                         .frame(width: 4)
                     Rectangle()
                         .fill(Color.primary.opacity(0.07))
@@ -782,7 +811,7 @@ private struct WikilinkPopup: View {
                             }
                         case .createNew(let title):
                             Image(systemName: "plus.circle.fill")
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(KartaBrand.accent)
                             Text("\(createPrefix) \"\(title)\"")
                                 .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
@@ -791,7 +820,7 @@ private struct WikilinkPopup: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(isActive ? Color.accentColor.opacity(0.16) : Color.clear)
+                    .background(isActive ? KartaBrand.accent.opacity(0.16) : Color.clear)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
