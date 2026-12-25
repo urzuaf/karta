@@ -25,12 +25,6 @@ struct KartaApp: App {
                 Button("Nueva nota") { store.openNewNoteSheet() }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(store.notebookDir.isEmpty)
-
-                Button("Abrir Daily de hoy") {
-                    Task { await store.openDaily() }
-                }
-                .keyboardShortcut("d", modifiers: .command)
-                .disabled(store.notebookDir.isEmpty || !store.hasDailyType)
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Guardar nota") {

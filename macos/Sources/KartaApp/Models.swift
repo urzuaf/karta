@@ -8,6 +8,44 @@ struct Snapshot: Codable, Sendable {
     var tasks: [TaskItem]
     var backlinks: [String: [String]]
     var types: [String]
+    var inheritTypes: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case notes, dirs, tags, entities, tasks, backlinks, types
+        case inheritTypes = "inherit_types"
+    }
+
+    init(
+        notes: [Note],
+        dirs: [String],
+        tags: [String],
+        entities: [String],
+        tasks: [TaskItem],
+        backlinks: [String: [String]],
+        types: [String],
+        inheritTypes: [String] = []
+    ) {
+        self.notes = notes
+        self.dirs = dirs
+        self.tags = tags
+        self.entities = entities
+        self.tasks = tasks
+        self.backlinks = backlinks
+        self.types = types
+        self.inheritTypes = inheritTypes
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        notes = try c.decode([Note].self, forKey: .notes)
+        dirs = try c.decodeIfPresent([String].self, forKey: .dirs) ?? []
+        tags = try c.decode([String].self, forKey: .tags)
+        entities = try c.decode([String].self, forKey: .entities)
+        tasks = try c.decode([TaskItem].self, forKey: .tasks)
+        backlinks = try c.decode([String: [String]].self, forKey: .backlinks)
+        types = try c.decode([String].self, forKey: .types)
+        inheritTypes = try c.decodeIfPresent([String].self, forKey: .inheritTypes) ?? []
+    }
 
     static let empty = Snapshot(
         notes: [],
@@ -16,7 +54,8 @@ struct Snapshot: Codable, Sendable {
         entities: [],
         tasks: [],
         backlinks: [:],
-        types: []
+        types: [],
+        inheritTypes: []
     )
 }
 

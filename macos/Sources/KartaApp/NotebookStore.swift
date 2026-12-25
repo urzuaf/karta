@@ -54,7 +54,10 @@ final class NotebookStore {
 
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
-    var hasDailyType: Bool { snapshot.types.contains("daily") }
+
+    func isInheritType(_ type: String) -> Bool {
+        snapshot.inheritTypes.contains(type)
+    }
 
     var isDirty: Bool { selectedPath != nil && editorText != savedText }
 
@@ -348,12 +351,8 @@ final class NotebookStore {
 
     func createLinkedNote(title: String) async -> String? {
         guard !notebookDir.isEmpty else { return nil }
-        guard let type = snapshot.types.contains("note") ? "note" : snapshot.types.first else {
-            errorMessage = "No hay tipos configurados en .karta/config.yaml (ejecuta 'karta init')."
-            return nil
-        }
         do {
-            let res = try await cli.create(dir: notebookDir, type: type, title: title)
+            let res = try await cli.create(dir: notebookDir, type: "", title: title)
             await refresh()
             return res.slug
         } catch {

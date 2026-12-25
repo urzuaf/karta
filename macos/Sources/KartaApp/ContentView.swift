@@ -37,16 +37,6 @@ struct ContentView: View {
                 .help("Nota siguiente (⌘])")
                 .disabled(!store.canGoForward)
 
-                if store.hasDailyType {
-                    Button {
-                        Task { await store.openDaily() }
-                    } label: {
-                        Label("Daily", systemImage: "calendar")
-                    }
-                    .help("Abrir o crear Daily de hoy (⌘D)")
-                    .disabled(store.notebookDir.isEmpty)
-                }
-
                 Button {
                     store.openNewNoteSheet()
                 } label: {
@@ -466,34 +456,36 @@ private struct NewNoteSheet: View {
     @State private var selectedFolder: String = ""
     @State private var title: String = ""
 
+    private var allowsEmptyTitle: Bool {
+        store.isInheritType(selectedType)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Nueva nota").font(.headline)
 
-            if store.snapshot.types.isEmpty {
-                Text("Aún no tienes tipos de nota configurados. Abre Ajustes (⌘,) → Tipos y Plantillas para crear el primero.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                Picker("Tipo", selection: $selectedType) {
-                    ForEach(store.snapshot.types, id: \.self) { type in
-                        Text(type).tag(type)
-                    }
+            Picker("Tipo", selection: $selectedType) {
+                Text("Libre (sin plantilla)").tag("")
+                ForEach(store.snapshot.types, id: \.self) { type in
+                    Text(type).tag(type)
                 }
-
-                if !store.snapshot.dirs.isEmpty {
-                    Picker("Carpeta", selection: $selectedFolder) {
-                        Text("Por defecto del tipo").tag("")
-                        ForEach(store.snapshot.dirs, id: \.self) { dir in
-                            Text(dir).tag(dir)
-                        }
-                    }
-                }
-
-                TextField("Título", text: $title)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { submit() }
             }
+
+            if !store.snapshot.dirs.isEmpty {
+                Picker("Carpeta", selection: $selectedFolder) {
+                    Text(selectedType.isEmpty ? "Raíz del notebook" : "Por defecto del tipo").tag("")
+                    ForEach(store.snapshot.dirs, id: \.self) { dir in
+                        Text(dir).tag(dir)
+                    }
+                }
+            }
+
+            TextField(
+                allowsEmptyTitle ? "Título (opcional, usa fecha de hoy)" : "Título",
+                text: $title
+            )
+            .textFieldStyle(.roundedBorder)
+            .onSubmit { submit() }
 
             HStack {
                 Spacer()
@@ -501,20 +493,15 @@ private struct NewNoteSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Crear") { submit() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(
-                        selectedType.isEmpty ||
-                        (title.trimmingCharacters(in: .whitespaces).isEmpty && selectedType != "daily")
-                    )
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty && !allowsEmptyTitle)
             }
         }
         .padding(20)
-        .frame(width: 360)
+        .frame(width: 380)
         .onAppear {
             selectedFolder = store.newNoteFolder
-            if !store.snapshot.types.contains(selectedType) {
-                selectedType = store.snapshot.types.contains("note")
-                    ? "note"
-                    : (store.snapshot.types.first ?? "")
+            if !selectedType.isEmpty && !store.snapshot.types.contains(selectedType) {
+                selectedType = ""
             }
         }
     }
@@ -523,6 +510,7 @@ private struct NewNoteSheet: View {
         let chosenType = selectedType
         let chosenFolder = selectedFolder
         let chosenTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !chosenTitle.isEmpty || allowsEmptyTitle else { return }
         store.showNewNoteSheet = false
         Task { await store.createNote(type: chosenType, title: chosenTitle, folder: chosenFolder) }
     }

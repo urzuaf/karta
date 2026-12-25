@@ -24,7 +24,8 @@ struct KartaCLI: Sendable {
     }
 
     func create(dir: String, type: String, title: String, folder: String = "") async throws -> CreateResult {
-        var args = ["new", "--dir", dir, "--type", type, "--json"]
+        var args = ["new", "--dir", dir, "--json"]
+        if !type.isEmpty { args += ["--type", type] }
         if !folder.isEmpty { args += ["--folder", folder] }
         if !title.isEmpty { args.append(title) }
         return try await runJSON(args)
