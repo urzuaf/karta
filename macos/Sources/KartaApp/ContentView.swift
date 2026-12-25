@@ -97,15 +97,21 @@ struct ContentView: View {
     }
 
     private var sidebar: some View {
-        List(selection: $store.filter) {
+        List {
             Section {
-                Label(store.t(.allNotes), systemImage: "doc.text")
-                    .badge(store.snapshot.notes.count)
-                    .tag(SidebarFilter.all)
+                sidebarItem(
+                    title: store.t(.allNotes),
+                    systemImage: "doc.text",
+                    badge: store.snapshot.notes.count,
+                    isSelected: store.filter == .all
+                ) { store.filter = .all }
 
-                Label(store.t(.pendingTasks), systemImage: "checklist")
-                    .badge(store.snapshot.tasks.count)
-                    .tag(SidebarFilter.tasks)
+                sidebarItem(
+                    title: store.t(.pendingTasks),
+                    systemImage: "checklist",
+                    badge: store.snapshot.tasks.count,
+                    isSelected: store.filter == .tasks
+                ) { store.filter = .tasks }
             }
 
             if !store.notebookDir.isEmpty {
@@ -133,6 +139,26 @@ struct ContentView: View {
             }
         }
         .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+    }
+
+    private func sidebarItem(
+        title: String,
+        systemImage: String,
+        badge: Int,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Label {
+            Text(title).fontWeight(isSelected ? .medium : .regular)
+        } icon: {
+            Image(systemName: systemImage)
+                .foregroundStyle(isSelected ? KartaBrand.accent : .secondary)
+        }
+        .badge(badge)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: action)
+        .listRowBackground(sidebarRowHighlight(isSelected))
     }
 
     private var middleList: some View {
@@ -690,6 +716,17 @@ private struct NoteRowView: View {
     }
 }
 
+@ViewBuilder
+private func sidebarRowHighlight(_ isSelected: Bool) -> some View {
+    if isSelected {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(KartaBrand.accent.opacity(0.16))
+            .padding(.horizontal, 6)
+    } else {
+        Color.clear
+    }
+}
+
 private struct FolderTreeRow: View {
     let node: FolderNode
     @Bindable var store: NotebookStore
@@ -697,6 +734,7 @@ private struct FolderTreeRow: View {
     @State private var showIconPicker = false
 
     private var hasChildren: Bool { !(node.children ?? []).isEmpty }
+    private var isSelected: Bool { store.filter == .folder(node.path) }
     private var iconName: String { store.folderIcons.icon(for: node.path, in: store.notebookDir) }
 
     private var isExpanded: Binding<Bool> {
@@ -726,16 +764,21 @@ private struct FolderTreeRow: View {
             } label: {
                 rowLabel
             }
-            .tag(SidebarFilter.folder(node.path))
+            .listRowBackground(sidebarRowHighlight(isSelected))
         } else {
             rowLabel
-                .tag(SidebarFilter.folder(node.path))
+                .listRowBackground(sidebarRowHighlight(isSelected))
         }
     }
 
     private var rowLabel: some View {
-        Label(node.name, systemImage: iconName)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        Label {
+            Text(node.name).fontWeight(isSelected ? .medium : .regular)
+        } icon: {
+            Image(systemName: iconName)
+                .foregroundStyle(isSelected ? KartaBrand.accent : .secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { handleTap() }
             .contextMenu {
