@@ -138,6 +138,8 @@ struct ContentView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(SidebarVibrancy().ignoresSafeArea())
         .navigationSplitViewColumnWidth(min: 180, ideal: 220)
     }
 
@@ -725,6 +727,18 @@ private func sidebarRowHighlight(_ isSelected: Bool) -> some View {
     } else {
         Color.clear
     }
+}
+
+private struct SidebarVibrancy: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
 private struct FolderTreeRow: View {
