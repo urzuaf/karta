@@ -31,9 +31,9 @@ Commands:
   entities   List all unique @entities
   new        Create a new note (--type, --tag, --folder)
   move       Move a note to another folder (<src> <dest-dir>)
+  rename     Rename a note and update incoming [[wikilinks]] (<src> <new-name>)
   delete     Delete a note (<path>)
   folder     Manage folders ('folder create <path>', 'folder delete [--force] <path>')
-  daily      Create or open today's daily note
   types      List configured note types and templates
   type       Manage note types ('type save' from stdin, 'type delete <name>')
   render     Render Markdown (file or stdin) to GFM HTML
@@ -79,12 +79,12 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) erro
 		return cmdNew(args[1:], stdout, stderr, "")
 	case "move":
 		return cmdMove(args[1:], stdout, stderr)
+	case "rename":
+		return cmdRename(args[1:], stdout, stderr)
 	case "delete":
 		return cmdDelete(args[1:], stdout, stderr)
 	case "folder":
 		return cmdFolder(args[1:], stdout, stderr)
-	case "daily":
-		return cmdNew(args[1:], stdout, stderr, "daily")
 	case "types":
 		return cmdTypes(args[1:], stdout, stderr)
 	case "type":
@@ -329,6 +329,26 @@ func cmdMove(args []string, stdout, stderr io.Writer) error {
 	}
 
 	res, err := creator.Move(*dir, fs.Arg(0), fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return writeJSON(stdout, res)
+	}
+	fmt.Fprintln(stdout, res.NewPath)
+	return nil
+}
+
+func cmdRename(args []string, stdout, stderr io.Writer) error {
+	fs, dir, asJSON := newFlagSet("rename", stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 2 {
+		return errors.New("usage: karta rename [flags] <src> <new-name>")
+	}
+
+	res, err := creator.Rename(*dir, fs.Arg(0), fs.Arg(1))
 	if err != nil {
 		return err
 	}

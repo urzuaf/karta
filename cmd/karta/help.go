@@ -35,23 +35,30 @@ Karta manages a plain-Markdown notebook directory. Every .md file is a valid not
   Sorted unique []string catalogs.
 - karta types
   Configured types with template contents: []{ name, dir, filename, template, template_content, inherit_last, tags }.
-- karta render [file]
-  Converts Markdown (file or stdin) to GFM HTML with callouts, karta://note/<target>, and karta://entity/<name>.
 
 ## Write Commands (all support --dir and --json)
 - karta new [--type <name>] [--folder <subpath>] [--tag t1,t2] [title...]
   Creates a note (omit --type for a plain freeform note; omit title for inherit_last types to use today's date).
+  Note: --folder replaces the type's configured dir (it does not concatenate).
   Idempotent: does not overwrite if file exists. Returns { path, full_path, slug, title, created }.
 - karta move <src-rel> <dest-dir>
   Moves note safely inside notebook. Returns { old_path, new_path, full_path }.
+- karta rename <src-rel> <new-name>
+  Renames note safely and rewrites incoming [[wikilinks]] across the notebook. Returns { old_path, new_path, full_path, updated_links }.
 - karta delete <rel-path>
   Deletes a note file. Returns { deleted }.
 - karta folder create <rel-path> | karta folder delete [--force] <rel-path>
   Creates or deletes folders (--force required for non-empty).
 - karta type save (reads TypeDefinition JSON from stdin) | karta type delete <name>
   Manages .karta/config.yaml and .karta/templates/<name>.md.
+  Note: type save performs a FULL replacement of the type definition (not a partial merge); omitting template/template_content clears any existing template reference.
+  Template/filename placeholders: {{.Title}}, {{.Date}} (YYYY-MM-DD), {{.Slug}}, {{.Tags}}.
 - karta init
-  Creates a starter .karta/config.yaml if missing.
+  Creates an empty, agnostic .karta/config.yaml (types: {}) if missing.
+
+## Utility Commands (do not take --dir or --json)
+- karta render [file]
+  Converts Markdown (file or stdin) to GFM HTML with callouts, karta://note/<target>, and karta://entity/<name>.
 `
 
 var commandHelp = map[string]string{
@@ -96,18 +103,21 @@ JSON: []string`,
 
 	"new": `karta new [--dir <path>] [--type <name>] [--folder <subpath>] [--tag t1,t2] [--json] [title...]
 Create a note. Omit --type for a plain freeform note; omit title on inherit_last types to default to today's date.
+--folder <subpath> replaces the type's configured dir (it does not concatenate).
 Does not overwrite an existing file (created: false).
 JSON: { "path", "full_path", "slug", "title", "created" }
-Example: karta new --type Libro --folder Libros --json "Clean Code"`,
-
-	"daily": `karta daily [--dir <path>] [--json]
-Shortcut for 'karta new --type daily' (requires a 'daily' type in .karta/config.yaml).
-JSON: { "path", "full_path", "slug", "title", "created" }`,
+Example: karta new --type Libro --folder Libros/Arquitectura --json "Clean Code"`,
 
 	"move": `karta move [--dir <path>] [--json] <src-rel> <dest-dir>
 Move a note to another folder inside the notebook without overwriting existing files.
 JSON: { "old_path", "new_path", "full_path" }
 Example: karta move notes/draft.md archive --json`,
+
+	"rename": `karta rename [--dir <path>] [--json] <src-rel> <new-name>
+Rename a note inside the notebook (keeping its folder if <new-name> has no '/') and update incoming [[wikilinks]].
+Never overwrites an existing file.
+JSON: { "old_path", "new_path", "full_path", "updated_links" }
+Example: karta rename notes/old-name.md new-name --json`,
 
 	"delete": `karta delete [--dir <path>] [--json] <rel-path>
 Delete a single note file inside the notebook.
@@ -127,15 +137,18 @@ JSON: []{ "name", "dir", "filename", "template", "template_content", "inherit_la
 	"type": `karta type <save|delete> [flags]
 Manage note types in .karta/config.yaml and templates in .karta/templates/.
   save [--dir]                 Reads TypeDefinition JSON from stdin and returns saved JSON.
-  delete [--dir] [--json] <n>  Removes type from config (keeps existing notes).`,
+                               Performs a FULL replacement (not merge): omitting template/template_content clears the template reference.
+  delete [--dir] [--json] <n>  Removes type from config (keeps existing notes).
+Template/filename placeholders: {{.Title}}, {{.Date}} (YYYY-MM-DD), {{.Slug}}, {{.Tags}}.`,
 
 	"render": `karta render [file]
 Render Markdown (from file path or stdin) to GFM HTML, stripping YAML frontmatter,
 styling callouts (> [!INFO], > [!WARNING], ...), and linking [[wikilinks]] and @entities.
+Note: render does not accept --dir or --json.
 Example: karta render notes/arch.md`,
 
 	"init": `karta init [--dir <path>] [--json]
-Create a starter .karta/config.yaml if one does not already exist.
+Create an empty, agnostic .karta/config.yaml (types: {}) if one does not already exist.
 JSON: { "path", "created" }`,
 }
 

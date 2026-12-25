@@ -26,7 +26,7 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 	})
 
-	t.Run("new_daily_and_list_json_roundtrip", func(t *testing.T) {
+	t.Run("new_and_list_json_roundtrip", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		if err := run([]string{"init", "--dir", dir, "--json"}, &out, &errBuf); err != nil {
 			t.Fatalf("init: %v", err)
@@ -41,18 +41,6 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 		if !created.Created || created.Title != "Nota Inicial" || !strings.HasSuffix(created.Slug, "nota-inicial") {
 			t.Errorf("unexpected CreateResult: %+v", created)
-		}
-
-		out.Reset()
-		if err := run([]string{"daily", "--dir", dir, "--json"}, &out, &errBuf); err != nil {
-			t.Fatalf("daily: %v", err)
-		}
-		var daily creator.CreateResult
-		if err := json.Unmarshal(out.Bytes(), &daily); err != nil {
-			t.Fatalf("invalid JSON from daily: %v", err)
-		}
-		if !daily.Created || !strings.HasPrefix(daily.Path, "daily/") {
-			t.Errorf("unexpected daily result: %+v", daily)
 		}
 
 		out.Reset()
@@ -80,10 +68,8 @@ func TestCLI_JSONContract(t *testing.T) {
 	t.Run("tasks_defaults_to_latest_daily_and_all_includes_history", func(t *testing.T) {
 		repo := t.TempDir()
 		var out, errBuf bytes.Buffer
-		if err := run([]string{"init", "--dir", repo}, &out, &errBuf); err != nil {
-			t.Fatalf("init: %v", err)
-		}
-		out.Reset()
+		_ = os.MkdirAll(filepath.Join(repo, ".karta"), 0o755)
+		_ = os.WriteFile(filepath.Join(repo, ".karta", "config.yaml"), []byte("types:\n  daily:\n    dir: daily\n    filename: \"{{.Date}}.md\"\n    inherit_last: true\n"), 0o644)
 		dailyDir := filepath.Join(repo, "daily")
 		if err := os.MkdirAll(dailyDir, 0o755); err != nil {
 			t.Fatal(err)
@@ -136,10 +122,10 @@ func TestCLI_JSONContract(t *testing.T) {
 	t.Run("snapshot_outputs_full_notebook_state", func(t *testing.T) {
 		repo := t.TempDir()
 		var out, errBuf bytes.Buffer
-		if err := run([]string{"init", "--dir", repo}, &out, &errBuf); err != nil {
-			t.Fatalf("init: %v", err)
-		}
-		out.Reset()
+		_ = os.MkdirAll(filepath.Join(repo, ".karta"), 0o755)
+		_ = os.WriteFile(filepath.Join(repo, ".karta", "config.yaml"), []byte("types:\n  daily:\n    dir: daily\n    filename: \"{{.Date}}.md\"\n    inherit_last: true\n"), 0o644)
+		_ = os.MkdirAll(filepath.Join(repo, ".karta"), 0o755)
+		_ = os.WriteFile(filepath.Join(repo, ".karta", "config.yaml"), []byte("types:\n  note:\n    dir: notes\n    filename: \"{{.Date}}-{{.Slug}}.md\"\n  daily:\n    dir: daily\n    filename: \"{{.Date}}.md\"\n    inherit_last: true\n"), 0o644)
 		_ = os.MkdirAll(filepath.Join(repo, "daily"), 0o755)
 		_ = os.MkdirAll(filepath.Join(repo, "notes", "sub"), 0o755)
 		_ = os.MkdirAll(filepath.Join(repo, "inbox"), 0o755)
@@ -174,10 +160,8 @@ func TestCLI_JSONContract(t *testing.T) {
 	t.Run("new_with_folder_and_move_json", func(t *testing.T) {
 		repo := t.TempDir()
 		var out, errBuf bytes.Buffer
-		if err := run([]string{"init", "--dir", repo}, &out, &errBuf); err != nil {
-			t.Fatalf("init: %v", err)
-		}
-		out.Reset()
+		_ = os.MkdirAll(filepath.Join(repo, ".karta"), 0o755)
+		_ = os.WriteFile(filepath.Join(repo, ".karta", "config.yaml"), []byte("types:\n  daily:\n    dir: daily\n    filename: \"{{.Date}}.md\"\n    inherit_last: true\n"), 0o644)
 		if err := run([]string{"new", "--dir", repo, "--folder", "inbox", "--json", "Borrador"}, &out, &errBuf); err != nil {
 			t.Fatalf("new --folder: %v", err)
 		}
@@ -202,15 +186,27 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 
 		out.Reset()
-		if err := run([]string{"delete", "--dir", repo, "--json", moved.NewPath}, &out, &errBuf); err != nil {
+		if err := run([]string{"rename", "--dir", repo, "--json", moved.NewPath, "renamed-draft"}, &out, &errBuf); err != nil {
+			t.Fatalf("rename: %v", err)
+		}
+		var renamed creator.RenameResult
+		if err := json.Unmarshal(out.Bytes(), &renamed); err != nil {
+			t.Fatalf("unmarshal rename: %v", err)
+		}
+		if renamed.OldPath != moved.NewPath || renamed.NewPath != "archive/renamed-draft.md" {
+			t.Errorf("unexpected rename result: %+v", renamed)
+		}
+
+		out.Reset()
+		if err := run([]string{"delete", "--dir", repo, "--json", renamed.NewPath}, &out, &errBuf); err != nil {
 			t.Fatalf("delete: %v", err)
 		}
 		var del map[string]string
 		if err := json.Unmarshal(out.Bytes(), &del); err != nil {
 			t.Fatalf("unmarshal delete: %v", err)
 		}
-		if del["deleted"] != moved.NewPath {
-			t.Errorf("deleted = %q, want %q", del["deleted"], moved.NewPath)
+		if del["deleted"] != renamed.NewPath {
+			t.Errorf("deleted = %q, want %q", del["deleted"], renamed.NewPath)
 		}
 	})
 
@@ -264,7 +260,10 @@ func TestCLI_JSONContract(t *testing.T) {
 		if err := run([]string{"help", "--agent"}, &out, &errBuf); err != nil {
 			t.Fatalf("help --agent: %v", err)
 		}
-		if !strings.Contains(out.String(), "Karta CLI — Agent Reference") || !strings.Contains(out.String(), "karta snapshot") {
+		if !strings.Contains(out.String(), "Karta CLI — Agent Reference") ||
+			!strings.Contains(out.String(), "karta snapshot") ||
+			!strings.Contains(out.String(), "{{.Title}}") ||
+			!strings.Contains(out.String(), "Utility Commands (do not take --dir or --json)") {
 			t.Errorf("unexpected agent guide: %s", out.String())
 		}
 
@@ -272,8 +271,20 @@ func TestCLI_JSONContract(t *testing.T) {
 		if err := run([]string{"help", "new"}, &out, &errBuf); err != nil {
 			t.Fatalf("help new: %v", err)
 		}
-		if !strings.Contains(out.String(), "karta new") || !strings.Contains(out.String(), `"full_path"`) {
+		if !strings.Contains(out.String(), "karta new") || !strings.Contains(out.String(), "replaces the type's configured dir") {
 			t.Errorf("unexpected help new output: %s", out.String())
+		}
+
+		out.Reset()
+		if err := run([]string{"help", "type"}, &out, &errBuf); err != nil {
+			t.Fatalf("help type: %v", err)
+		}
+		if !strings.Contains(out.String(), "FULL replacement") || !strings.Contains(out.String(), "{{.Slug}}") {
+			t.Errorf("unexpected help type output: %s", out.String())
+		}
+
+		if err := run([]string{"help", "daily"}, &out, &errBuf); err == nil {
+			t.Errorf("expected error for removed daily help topic")
 		}
 
 		if err := run([]string{"help", "nope"}, &out, &errBuf); err == nil {
