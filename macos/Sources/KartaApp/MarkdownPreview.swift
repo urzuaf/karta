@@ -136,9 +136,10 @@ struct MarkdownPreview: NSViewRepresentable {
             color: var(--fg);
             background: transparent;
             margin: 0;
-            padding: 20px 28px 40px;
+            padding: 12px 28px 40px;
             max-width: 780px;
           }
+          body > :first-child { margin-top: 0; }
           h1, h2, h3, h4 { line-height: 1.3; margin-top: 1.4em; margin-bottom: 0.5em; }
           h1 { font-size: 1.8em; border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
           h2 { font-size: 1.35em; }

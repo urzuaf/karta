@@ -297,43 +297,28 @@ struct ContentView: View {
     private var editorPane: some View {
         if let note = store.selectedNote {
             VStack(spacing: 0) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if store.isPreviewMode, let tags = note.tags, !tags.isEmpty {
-                            HStack(spacing: 6) {
-                                ForEach(tags, id: \.self) { tag in
-                                    Button("#\(tag)") {
-                                        store.filter = .tag(tag)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color.accentColor)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 2)
-                                    .background(Color.accentColor.opacity(0.12))
-                                    .clipShape(Capsule())
-                                }
-                            }
-                        }
-                        HStack(spacing: 6) {
-                            Text(note.title).font(.title3.bold())
-                            if store.isDirty {
-                                Circle()
-                                    .fill(.orange)
-                                    .frame(width: 8, height: 8)
-                                    .help("Cambios sin guardar (⌘S)")
-                            }
-                        }
-                        Text(note.path).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-
-                Divider()
-
                 if store.isPreviewMode {
+                    if let tags = note.tags, !tags.isEmpty {
+                        HStack(spacing: 6) {
+                            ForEach(tags, id: \.self) { tag in
+                                Button("#\(tag)") {
+                                    store.filter = .tag(tag)
+                                }
+                                .buttonStyle(.plain)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Color.accentColor.opacity(0.12))
+                                .clipShape(Capsule())
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal, 28)
+                        .padding(.top, 14)
+                        .padding(.bottom, 4)
+                    }
+
                     MarkdownPreview(
                         bodyHTML: store.previewHTML,
                         baseURL: store.selectedNoteDirURL,
@@ -343,6 +328,26 @@ struct ContentView: View {
                         onSelectEntity: { store.filter = .entity($0) }
                     )
                 } else {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(note.title).font(.title3.bold())
+                                if store.isDirty {
+                                    Circle()
+                                        .fill(.orange)
+                                        .frame(width: 8, height: 8)
+                                        .help("Cambios sin guardar (⌘S)")
+                                }
+                            }
+                            Text(note.path).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+
+                    Divider()
+
                     let suggestions = wikilinkSuggestions
                     ZStack(alignment: .bottomLeading) {
                         MarkdownEditor(
