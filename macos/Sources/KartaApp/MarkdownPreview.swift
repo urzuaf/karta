@@ -120,6 +120,12 @@ struct MarkdownPreview: NSViewRepresentable {
             --border: rgba(128,128,128,0.22);
             --code-bg: rgba(128,128,128,0.10);
             --accent: #0a84ff;
+            --syn-kw: #9b2393;
+            --syn-str: #c41a16;
+            --syn-com: #6c7986;
+            --syn-fn: #326d74;
+            --syn-num: #1c00cf;
+            --syn-type: #0b4f79;
           }
           @media (prefers-color-scheme: dark) {
             :root {
@@ -127,6 +133,12 @@ struct MarkdownPreview: NSViewRepresentable {
               --muted: #98989d;
               --border: rgba(255,255,255,0.14);
               --code-bg: rgba(255,255,255,0.08);
+              --syn-kw: #fc5fa3;
+              --syn-str: #fc6a5d;
+              --syn-com: #6c7986;
+              --syn-fn: #67b7a4;
+              --syn-num: #d0bf69;
+              --syn-type: #5dd8ff;
             }
           }
           body {
@@ -192,6 +204,12 @@ struct MarkdownPreview: NSViewRepresentable {
             overflow-x: auto;
           }
           pre code { background: none; padding: 0; }
+          .chroma .k, .chroma .kd, .chroma .kn, .chroma .kp, .chroma .kr { color: var(--syn-kw); font-weight: 500; }
+          .chroma .kt, .chroma .nc, .chroma .nb { color: var(--syn-type); }
+          .chroma .s, .chroma .s1, .chroma .s2, .chroma .sb, .chroma .sc, .chroma .sr { color: var(--syn-str); }
+          .chroma .c, .chroma .c1, .chroma .cm, .chroma .cp, .chroma .cs { color: var(--syn-com); font-style: italic; }
+          .chroma .nf, .chroma .fm, .chroma .na { color: var(--syn-fn); }
+          .chroma .m, .chroma .mi, .chroma .mf, .chroma .mh, .chroma .mo { color: var(--syn-num); }
           blockquote {
             margin: 1em 0;
             padding: 0.2em 1em;
@@ -236,6 +254,7 @@ struct MarkdownPreview: NSViewRepresentable {
           img { max-width: 100%; height: auto; border-radius: 6px; }
           hr { border: none; border-top: 1px solid var(--border); margin: 1.5em 0; }
           ul, ol { padding-left: 1.4em; }
+          li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.4em; }
           li input[type="checkbox"] { margin-right: 6px; }
         </style>
         </head>
