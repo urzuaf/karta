@@ -290,6 +290,7 @@ struct ContentView: View {
 
             Spacer()
         }
+        .tint(.primary)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
     }
@@ -303,10 +304,10 @@ struct ContentView: View {
                 Image(systemName: "xmark.circle.fill")
             }
             .font(.caption.weight(.medium))
-            .foregroundStyle(KartaBrand.accent)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(KartaBrand.accent.opacity(0.14))
+            .background(Color.primary.opacity(0.10))
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -408,6 +409,7 @@ struct ContentView: View {
                                 .controlSize(.small)
                             }
                         }
+                        .tint(.primary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                     }
@@ -416,8 +418,8 @@ struct ContentView: View {
         } else {
             VStack(spacing: 14) {
                 RavenLogo()
-                    .fill(KartaBrand.accent.opacity(0.28))
-                    .frame(width: 56, height: 56)
+                    .foregroundStyle(KartaBrand.accent.opacity(0.28))
+                    .frame(width: 68, height: 68)
 
                 VStack(spacing: 4) {
                     Text(store.notebookDir.isEmpty ? store.t(.openNotebookTitle) : store.t(.selectNoteTitle))
