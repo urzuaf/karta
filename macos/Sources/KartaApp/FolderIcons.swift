@@ -52,13 +52,14 @@ final class FolderIconStore {
 
 struct FolderIconPicker: View {
     let current: String
+    let language: AppLanguage
     let onSelect: (String?) -> Void
 
     private let columns = Array(repeating: GridItem(.fixed(32), spacing: 6), count: 7)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Ícono de carpeta").font(.headline)
+            Text(L10n.t(.folderIconTitle, lang: language)).font(.headline)
 
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(FolderIconStore.symbols, id: \.self) { symbol in
@@ -78,7 +79,7 @@ struct FolderIconPicker: View {
 
             if current != "folder" {
                 Divider()
-                Button("Restaurar predeterminado") { onSelect(nil) }
+                Button(L10n.t(.restoreDefault, lang: language)) { onSelect(nil) }
                     .buttonStyle(.plain)
                     .font(.caption)
                     .foregroundStyle(.secondary)

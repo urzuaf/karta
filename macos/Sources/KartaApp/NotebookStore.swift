@@ -17,6 +17,7 @@ final class NotebookStore {
     private static let dirKey = "karta.notebookDir"
     private static let autoSaveKey = "karta.autoSaveOnSwitch"
     private static let previewModeKey = "karta.isPreviewMode"
+    private static let languageKey = "karta.language"
     private let cli = KartaCLI()
     private let watcher = FolderWatcher()
     private var debounceTask: Task<Void, Never>?
@@ -25,6 +26,13 @@ final class NotebookStore {
     var notebookDir: String
     var autoSaveOnSwitch: Bool {
         didSet { UserDefaults.standard.set(autoSaveOnSwitch, forKey: Self.autoSaveKey) }
+    }
+    var language: AppLanguage {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey) }
+    }
+
+    func t(_ key: L10nKey) -> String {
+        L10n.t(key, lang: language)
     }
     var snapshot: Snapshot = .empty
     var folderTree: [FolderNode] = []
@@ -74,7 +82,7 @@ final class NotebookStore {
         case .all:
             return notebookDir.isEmpty ? "" : URL(fileURLWithPath: notebookDir).lastPathComponent
         case .tasks:
-            return "Tareas pendientes"
+            return t(.pendingTasks)
         case .folder(let dir):
             return (dir as NSString).lastPathComponent
         case .tag(let tag):
@@ -120,6 +128,12 @@ final class NotebookStore {
         self.notebookDir = stored.isEmpty ? envDir : stored
         self.autoSaveOnSwitch = defaults.object(forKey: Self.autoSaveKey) as? Bool ?? true
         self.isPreviewMode = defaults.object(forKey: Self.previewModeKey) as? Bool ?? false
+        if let rawLang = defaults.string(forKey: Self.languageKey),
+           let savedLang = AppLanguage(rawValue: rawLang) {
+            self.language = savedLang
+        } else {
+            self.language = .systemDefault
+        }
         startWatching()
     }
 
@@ -128,7 +142,7 @@ final class NotebookStore {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Abrir notebook"
+        panel.prompt = t(.openNotebook)
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         notebookDir = url.path
@@ -232,7 +246,7 @@ final class NotebookStore {
                 Task { await updatePreview() }
             }
         } catch {
-            errorMessage = "No se pudo leer \(path): \(error.localizedDescription)"
+            errorMessage = "\(t(.couldNotRead)) \(path): \(error.localizedDescription)"
         }
     }
 
@@ -304,7 +318,7 @@ final class NotebookStore {
             selectNote(path: match.path)
             return
         }
-        errorMessage = "Nota no encontrada: \(target)"
+        errorMessage = "\(t(.noteNotFound)): \(target)"
     }
 
     func saveCurrentNote() async {
@@ -315,7 +329,7 @@ final class NotebookStore {
             savedText = editorText
             await refresh()
         } catch {
-            errorMessage = "No se pudo guardar \(selectedPath): \(error.localizedDescription)"
+            errorMessage = "\(t(.couldNotSave)) \(selectedPath): \(error.localizedDescription)"
         }
     }
 

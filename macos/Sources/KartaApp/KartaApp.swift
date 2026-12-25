@@ -17,17 +17,17 @@ struct KartaApp: App {
         }
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Abrir notebook…") { store.chooseFolder() }
+                Button(store.t(.openNotebookEllipsis)) { store.chooseFolder() }
                     .keyboardShortcut("o", modifiers: .command)
 
                 Divider()
 
-                Button("Nueva nota") { store.openNewNoteSheet() }
+                Button(store.t(.newNote)) { store.openNewNoteSheet() }
                     .keyboardShortcut("n", modifiers: .command)
                     .disabled(store.notebookDir.isEmpty)
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Guardar nota") {
+                Button(store.t(.saveNote)) {
                     Task { await store.saveCurrentNote() }
                 }
                 .keyboardShortcut("s", modifiers: .command)
@@ -35,14 +35,14 @@ struct KartaApp: App {
 
                 Divider()
 
-                Button("Eliminar nota…") {
+                Button(store.t(.deleteNoteEllipsis)) {
                     store.pendingDeleteNote = store.selectedNote
                 }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
                 .disabled(store.selectedNote == nil)
             }
             CommandGroup(after: .toolbar) {
-                Button("Buscar en el notebook") {
+                Button(store.t(.searchInNotebook)) {
                     store.isSearchPresented = true
                 }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
@@ -50,23 +50,23 @@ struct KartaApp: App {
 
                 Divider()
 
-                Button("Atrás") { store.goBack() }
+                Button(store.t(.back)) { store.goBack() }
                     .keyboardShortcut("[", modifiers: .command)
                     .disabled(!store.canGoBack)
 
-                Button("Adelante") { store.goForward() }
+                Button(store.t(.forward)) { store.goForward() }
                     .keyboardShortcut("]", modifiers: .command)
                     .disabled(!store.canGoForward)
 
                 Divider()
 
-                Button(store.isPreviewMode ? "Modo edición" : "Vista previa") {
+                Button(store.isPreviewMode ? store.t(.editMode) : store.t(.previewMode)) {
                     Task { await store.togglePreview() }
                 }
                 .keyboardShortcut("e", modifiers: .command)
                 .disabled(store.selectedPath == nil)
 
-                Button("Refrescar índice") {
+                Button(store.t(.refreshIndex)) {
                     Task { await store.refresh() }
                 }
                 .keyboardShortcut("r", modifiers: .command)

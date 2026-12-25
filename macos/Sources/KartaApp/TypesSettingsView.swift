@@ -6,27 +6,33 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             generalTab
-                .tabItem { Label("General", systemImage: "gearshape") }
+                .tabItem { Label(store.t(.generalTab), systemImage: "gearshape") }
 
             TypesSettingsView(store: store)
-                .tabItem { Label("Tipos y Plantillas", systemImage: "doc.badge.gearshape") }
+                .tabItem { Label(store.t(.typesAndTemplatesTab), systemImage: "doc.badge.gearshape") }
         }
         .frame(width: 640, height: 420)
     }
 
     private var generalTab: some View {
         Form {
-            LabeledContent("Carpeta de notas") {
+            LabeledContent(store.t(.notesFolder)) {
                 HStack {
-                    Text(store.notebookDir.isEmpty ? "Sin seleccionar" : store.notebookDir)
+                    Text(store.notebookDir.isEmpty ? store.t(.notSelected) : store.notebookDir)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Button("Cambiar…") { store.chooseFolder() }
+                    Button(store.t(.changeEllipsis)) { store.chooseFolder() }
                 }
             }
 
-            Toggle("Autoguardar al cambiar de nota", isOn: $store.autoSaveOnSwitch)
+            Toggle(store.t(.autoSaveOnSwitch), isOn: $store.autoSaveOnSwitch)
+
+            Picker(store.t(.languageLabel), selection: $store.language) {
+                ForEach(AppLanguage.allCases) { lang in
+                    Text(lang.displayName).tag(lang)
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -41,7 +47,7 @@ private struct TypesSettingsView: View {
     @State private var tagsText = ""
     @State private var inheritLast = false
     @State private var templateContent = ""
-    @State private var statusMessage: String?
+    @State private var savedToast = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -49,7 +55,7 @@ private struct TypesSettingsView: View {
                 List(store.typeDefinitions, selection: $selectedName) { def in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(def.name).font(.headline)
-                        Text(def.dir.isEmpty ? "raíz" : def.dir)
+                        Text(def.dir.isEmpty ? store.t(.rootFolderLabel) : def.dir)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -59,7 +65,7 @@ private struct TypesSettingsView: View {
                 Divider()
                 HStack(spacing: 8) {
                     Button { startNewType() } label: { Image(systemName: "plus") }
-                        .help("Nuevo tipo")
+                        .help(store.t(.newTypeTooltip))
                     Button {
                         guard let selectedName else { return }
                         Task {
@@ -69,7 +75,7 @@ private struct TypesSettingsView: View {
                         }
                     } label: { Image(systemName: "minus") }
                     .disabled(selectedName == nil)
-                    .help("Eliminar tipo")
+                    .help(store.t(.deleteTypeTooltip))
                     Spacer()
                 }
                 .buttonStyle(.borderless)
@@ -80,12 +86,12 @@ private struct TypesSettingsView: View {
             Divider()
 
             if store.notebookDir.isEmpty {
-                ContentUnavailableView("Abre un notebook primero", systemImage: "folder")
+                ContentUnavailableView(store.t(.openNotebookFirst), systemImage: "folder")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     if store.typeDefinitions.isEmpty && name.isEmpty {
-                        Text("Aún no tienes tipos de nota. Completa el formulario y pulsa Guardar tipo (o usa +) para crear el primero.")
+                        Text(store.t(.noTypesHint))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .padding(8)
@@ -96,33 +102,33 @@ private struct TypesSettingsView: View {
 
                     Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                         GridRow {
-                            Text("Nombre").foregroundStyle(.secondary)
-                            TextField("ej. libro, daily, snippet", text: $name)
+                            Text(store.t(.nameLabel)).foregroundStyle(.secondary)
+                            TextField(store.t(.namePlaceholder), text: $name)
                                 .textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("Carpeta").foregroundStyle(.secondary)
-                            TextField("ej. books, daily, notes", text: $dir)
+                            Text(store.t(.folderLabel)).foregroundStyle(.secondary)
+                            TextField(store.t(.folderPlaceholder), text: $dir)
                                 .textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("Archivo").foregroundStyle(.secondary)
+                            Text(store.t(.fileLabel)).foregroundStyle(.secondary)
                             TextField("{{.Date}}-{{.Slug}}.md", text: $filename)
                                 .textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("Tags").foregroundStyle(.secondary)
-                            TextField("separados por coma (opcional)", text: $tagsText)
+                            Text(store.t(.tags)).foregroundStyle(.secondary)
+                            TextField(store.t(.tagsPlaceholder), text: $tagsText)
                                 .textFieldStyle(.roundedBorder)
                         }
                     }
 
-                    Toggle("Heredar última nota (inherit_last)", isOn: $inheritLast)
-                    Text("Si defines plantilla junto a inherit_last, se usa solo cuando la carpeta está vacía.")
+                    Toggle(store.t(.inheritLastToggle), isOn: $inheritLast)
+                    Text(store.t(.inheritLastHelp))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
 
-                    Text("Plantilla Markdown (opcional — variables: {{.Title}}, {{.Date}}, {{.Slug}})")
+                    Text(store.t(.templateLabel))
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -135,13 +141,13 @@ private struct TypesSettingsView: View {
                         )
 
                     HStack {
-                        if let statusMessage {
-                            Text(statusMessage)
+                        if savedToast {
+                            Text(store.t(.typeSaved))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Guardar tipo") { saveCurrent() }
+                        Button(store.t(.saveType)) { saveCurrent() }
                             .buttonStyle(.borderedProminent)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -170,11 +176,11 @@ private struct TypesSettingsView: View {
         tagsText = ""
         inheritLast = false
         templateContent = ""
-        statusMessage = nil
+        savedToast = false
     }
 
     private func syncForm() {
-        statusMessage = nil
+        savedToast = false
         guard let selectedName,
               let def = store.typeDefinitions.first(where: { $0.name == selectedName }) else {
             return
@@ -205,7 +211,7 @@ private struct TypesSettingsView: View {
         Task {
             await store.saveType(def)
             selectedName = cleanName
-            statusMessage = "Guardado en .karta/config.yaml"
+            savedToast = true
         }
     }
 }

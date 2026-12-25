@@ -24,25 +24,25 @@ struct ContentView: View {
                 Button {
                     store.goBack()
                 } label: {
-                    Label("Atrás", systemImage: "chevron.left")
+                    Label(store.t(.back), systemImage: "chevron.left")
                 }
-                .help("Nota anterior (⌘[)")
+                .help(store.t(.previousNoteTooltip))
                 .disabled(!store.canGoBack)
 
                 Button {
                     store.goForward()
                 } label: {
-                    Label("Adelante", systemImage: "chevron.right")
+                    Label(store.t(.forward), systemImage: "chevron.right")
                 }
-                .help("Nota siguiente (⌘])")
+                .help(store.t(.nextNoteTooltip))
                 .disabled(!store.canGoForward)
 
                 Button {
                     store.openNewNoteSheet()
                 } label: {
-                    Label("Nueva nota", systemImage: "square.and.pencil")
+                    Label(store.t(.newNote), systemImage: "square.and.pencil")
                 }
-                .help("Nueva nota (⌘N)")
+                .help("\(store.t(.newNote)) (⌘N)")
                 .disabled(store.notebookDir.isEmpty)
 
                 Button {
@@ -51,7 +51,7 @@ struct ContentView: View {
                     Image(systemName: store.isPreviewMode ? "pencil" : "eye")
                         .frame(width: 18, height: 18)
                 }
-                .help(store.isPreviewMode ? "Cambiar a modo edición (⌘E)" : "Cambiar a vista previa (⌘E)")
+                .help(store.isPreviewMode ? store.t(.switchToEditTooltip) : store.t(.switchToPreviewTooltip))
                 .disabled(store.selectedPath == nil)
             }
         }
@@ -62,39 +62,34 @@ struct ContentView: View {
             NewFolderSheet(store: store)
         }
         .alert(
-            "¿Eliminar carpeta?",
+            store.t(.deleteFolderConfirmTitle),
             isPresented: Binding(
                 get: { store.pendingDeleteFolder != nil },
                 set: { if !$0 { store.pendingDeleteFolder = nil } }
             ),
             presenting: store.pendingDeleteFolder
         ) { folder in
-            Button("Cancelar", role: .cancel) { store.pendingDeleteFolder = nil }
-            Button("Eliminar", role: .destructive) {
+            Button(store.t(.cancel), role: .cancel) { store.pendingDeleteFolder = nil }
+            Button(store.t(.delete), role: .destructive) {
                 Task { await store.deleteFolder(folder) }
             }
         } message: { folder in
-            let count = store.noteCount(inFolder: folder)
-            if count > 0 {
-                Text("Se eliminará permanentemente la carpeta \"\(folder)\" y sus \(count) nota\(count == 1 ? "" : "s").")
-            } else {
-                Text("Se eliminará la carpeta \"\(folder)\".")
-            }
+            Text(L10n.deleteFolderMessage(folder: folder, noteCount: store.noteCount(inFolder: folder), lang: store.language))
         }
         .alert(
-            "¿Eliminar nota?",
+            store.t(.deleteNoteConfirmTitle),
             isPresented: Binding(
                 get: { store.pendingDeleteNote != nil },
                 set: { if !$0 { store.pendingDeleteNote = nil } }
             ),
             presenting: store.pendingDeleteNote
         ) { note in
-            Button("Cancelar", role: .cancel) { store.pendingDeleteNote = nil }
-            Button("Eliminar", role: .destructive) {
+            Button(store.t(.cancel), role: .cancel) { store.pendingDeleteNote = nil }
+            Button(store.t(.delete), role: .destructive) {
                 Task { await store.deleteNote(note) }
             }
         } message: { note in
-            Text("Se eliminará permanentemente \"\(note.title)\" (\(note.path)).")
+            Text(L10n.deleteNoteMessage(title: note.title, path: note.path, lang: store.language))
         }
         .task {
             await store.refresh()
@@ -104,11 +99,11 @@ struct ContentView: View {
     private var sidebar: some View {
         List(selection: $store.filter) {
             Section {
-                Label("Todas las notas", systemImage: "doc.text")
+                Label(store.t(.allNotes), systemImage: "doc.text")
                     .badge(store.snapshot.notes.count)
                     .tag(SidebarFilter.all)
 
-                Label("Tareas pendientes", systemImage: "checklist")
+                Label(store.t(.pendingTasks), systemImage: "checklist")
                     .badge(store.snapshot.tasks.count)
                     .tag(SidebarFilter.tasks)
             }
@@ -124,7 +119,7 @@ struct ContentView: View {
                     }
                 } header: {
                     HStack {
-                        Text("Carpetas")
+                        Text(store.t(.folders))
                         Spacer()
                         Button {
                             store.openNewFolderSheet()
@@ -132,7 +127,7 @@ struct ContentView: View {
                             Image(systemName: "plus")
                         }
                         .buttonStyle(.plain)
-                        .help("Nueva carpeta")
+                        .help(store.t(.newFolder))
                     }
                 }
             }
@@ -206,7 +201,7 @@ struct ContentView: View {
                                     .draggable(note.path)
                                     .contextMenu {
                                         if !store.snapshot.dirs.isEmpty {
-                                            Menu("Mover a…") {
+                                            Menu(store.t(.moveTo)) {
                                                 ForEach(store.snapshot.dirs, id: \.self) { dir in
                                                     Button(dir) {
                                                         Task { await store.moveNote(path: note.path, toFolder: dir) }
@@ -215,7 +210,7 @@ struct ContentView: View {
                                             }
                                         }
                                         Divider()
-                                        Button("Eliminar nota…", role: .destructive) {
+                                        Button(store.t(.deleteNoteEllipsis), role: .destructive) {
                                             store.pendingDeleteNote = note
                                         }
                                     }
@@ -233,7 +228,7 @@ struct ContentView: View {
         .searchable(
             text: $store.searchQuery,
             isPresented: $store.isSearchPresented,
-            prompt: "Buscar por nombre o contenido (⇧⌘F)"
+            prompt: store.t(.searchPlaceholder)
         )
         .onChange(of: store.searchQuery) { _, _ in
             Task { await store.runSearch() }
@@ -260,9 +255,9 @@ struct ContentView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .help("Filtrar por #tag")
+                .help(store.t(.filterByTagTooltip))
                 .popover(isPresented: $showTagsPopover, arrowEdge: .bottom) {
-                    FilterPopover(title: "Tags", prefix: "#", items: store.snapshot.tags) { tag in
+                    FilterPopover(title: store.t(.tags), prefix: "#", filterPrefix: store.t(.filterPlaceholderPrefix), items: store.snapshot.tags) { tag in
                         store.filter = .tag(tag)
                         showTagsPopover = false
                     }
@@ -278,9 +273,9 @@ struct ContentView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .help("Filtrar por @entidad")
+                .help(store.t(.filterByEntityTooltip))
                 .popover(isPresented: $showEntitiesPopover, arrowEdge: .bottom) {
-                    FilterPopover(title: "Entidades", prefix: "@", items: store.snapshot.entities) { entity in
+                    FilterPopover(title: store.t(.entities), prefix: "@", filterPrefix: store.t(.filterPlaceholderPrefix), items: store.snapshot.entities) { entity in
                         store.filter = .entity(entity)
                         showEntitiesPopover = false
                     }
@@ -315,7 +310,7 @@ struct ContentView: View {
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help("Quitar filtro")
+        .help(store.t(.clearFilterTooltip))
     }
 
     @ViewBuilder
@@ -361,7 +356,7 @@ struct ContentView: View {
                                     Circle()
                                         .fill(.orange)
                                         .frame(width: 8, height: 8)
-                                        .help("Cambios sin guardar (⌘S)")
+                                        .help(store.t(.unsavedChangesTooltip))
                                 }
                             }
                             Text(note.path).font(.caption).foregroundStyle(.secondary)
@@ -388,6 +383,7 @@ struct ContentView: View {
                             WikilinkPopup(
                                 suggestions: suggestions,
                                 highlightedIndex: wikilinkIndex,
+                                createPrefix: store.t(.createLinkedNotePrefix),
                                 onSelect: { applyWikilinkSuggestion($0) }
                             )
                             .padding(12)
@@ -399,7 +395,7 @@ struct ContentView: View {
                     Divider()
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            Text("Backlinks:")
+                            Text(store.t(.backlinks))
                                 .font(.caption.bold())
                                 .foregroundStyle(.secondary)
                             ForEach(store.currentBacklinks) { bl in
@@ -420,16 +416,14 @@ struct ContentView: View {
         } else {
             ContentUnavailableView {
                 Label(
-                    store.notebookDir.isEmpty ? "Abre un notebook" : "Selecciona una nota",
+                    store.notebookDir.isEmpty ? store.t(.openNotebookTitle) : store.t(.selectNoteTitle),
                     systemImage: "doc.text"
                 )
             } description: {
-                Text(store.notebookDir.isEmpty
-                    ? "Elige una carpeta de archivos Markdown (⌘O) para comenzar."
-                    : "Elige una nota de la lista o crea una nueva con ⌘N / ⌘D.")
+                Text(store.notebookDir.isEmpty ? store.t(.openNotebookDesc) : store.t(.selectNoteDesc))
             } actions: {
                 if store.notebookDir.isEmpty {
-                    Button("Abrir notebook…") { store.chooseFolder() }
+                    Button(store.t(.openNotebookEllipsis)) { store.chooseFolder() }
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -491,18 +485,18 @@ private struct NewFolderSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(store.newFolderParent.isEmpty ? "Nueva carpeta" : "Nueva subcarpeta en \(store.newFolderParent)")
+            Text(store.newFolderParent.isEmpty ? store.t(.newFolder) : "\(store.t(.newSubfolderIn)) \(store.newFolderParent)")
                 .font(.headline)
 
-            TextField("Nombre de la carpeta", text: $name)
+            TextField(store.t(.folderNamePlaceholder), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { submit() }
 
             HStack {
                 Spacer()
-                Button("Cancelar") { store.showNewFolderSheet = false }
+                Button(store.t(.cancel)) { store.showNewFolderSheet = false }
                     .keyboardShortcut(.cancelAction)
-                Button("Crear") { submit() }
+                Button(store.t(.create)) { submit() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -532,18 +526,18 @@ private struct NewNoteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Nueva nota").font(.headline)
+            Text(store.t(.newNote)).font(.headline)
 
-            Picker("Tipo", selection: $selectedType) {
-                Text("Libre (sin plantilla)").tag("")
+            Picker(store.t(.typeLabel), selection: $selectedType) {
+                Text(store.t(.freeformNoTemplate)).tag("")
                 ForEach(store.snapshot.types, id: \.self) { type in
                     Text(type).tag(type)
                 }
             }
 
             if !store.snapshot.dirs.isEmpty {
-                Picker("Carpeta", selection: $selectedFolder) {
-                    Text(selectedType.isEmpty ? "Raíz del notebook" : "Por defecto del tipo").tag("")
+                Picker(store.t(.folderLabel), selection: $selectedFolder) {
+                    Text(selectedType.isEmpty ? store.t(.notebookRoot) : store.t(.defaultForType)).tag("")
                     ForEach(store.snapshot.dirs, id: \.self) { dir in
                         Text(dir).tag(dir)
                     }
@@ -551,7 +545,7 @@ private struct NewNoteSheet: View {
             }
 
             TextField(
-                allowsEmptyTitle ? "Título (opcional, usa fecha de hoy)" : "Título",
+                allowsEmptyTitle ? store.t(.titleOptionalToday) : store.t(.titleLabel),
                 text: $title
             )
             .textFieldStyle(.roundedBorder)
@@ -559,9 +553,9 @@ private struct NewNoteSheet: View {
 
             HStack {
                 Spacer()
-                Button("Cancelar") { store.showNewNoteSheet = false }
+                Button(store.t(.cancel)) { store.showNewNoteSheet = false }
                     .keyboardShortcut(.cancelAction)
-                Button("Crear") { submit() }
+                Button(store.t(.create)) { submit() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty && !allowsEmptyTitle)
             }
@@ -715,22 +709,22 @@ private struct FolderTreeRow: View {
             .contentShape(Rectangle())
             .onTapGesture { handleTap() }
             .contextMenu {
-                Button("Nueva nota aquí") {
+                Button(store.t(.newNoteHere)) {
                     store.openNewNoteSheet(inFolder: node.path)
                 }
-                Button("Nueva subcarpeta…") {
+                Button(store.t(.newSubfolder)) {
                     store.openNewFolderSheet(parent: node.path)
                 }
-                Button("Cambiar ícono…") {
+                Button(store.t(.changeIcon)) {
                     showIconPicker = true
                 }
                 Divider()
-                Button("Eliminar carpeta…", role: .destructive) {
+                Button(store.t(.deleteFolder), role: .destructive) {
                     store.pendingDeleteFolder = node.path
                 }
             }
             .popover(isPresented: $showIconPicker, arrowEdge: .trailing) {
-                FolderIconPicker(current: iconName) { chosen in
+                FolderIconPicker(current: iconName, language: store.language) { chosen in
                     store.folderIcons.setIcon(chosen, for: node.path, in: store.notebookDir)
                     showIconPicker = false
                 }
@@ -767,6 +761,7 @@ private struct FolderTreeRow: View {
 private struct WikilinkPopup: View {
     let suggestions: [WikilinkSuggestion]
     let highlightedIndex: Int
+    let createPrefix: String
     let onSelect: (WikilinkSuggestion) -> Void
 
     var body: some View {
@@ -788,7 +783,7 @@ private struct WikilinkPopup: View {
                         case .createNew(let title):
                             Image(systemName: "plus.circle.fill")
                                 .foregroundStyle(Color.accentColor)
-                            Text("Crear nota \"\(title)\"")
+                            Text("\(createPrefix) \"\(title)\"")
                                 .font(.subheadline.weight(.medium))
                                 .lineLimit(1)
                         }
@@ -817,6 +812,7 @@ private struct WikilinkPopup: View {
 private struct FilterPopover: View {
     let title: String
     let prefix: String
+    let filterPrefix: String
     let items: [String]
     let onSelect: (String) -> Void
     @State private var query = ""
@@ -830,7 +826,7 @@ private struct FilterPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
-            TextField("Filtrar \(title.lowercased())…", text: $query)
+            TextField("\(filterPrefix) \(title.lowercased())…", text: $query)
                 .textFieldStyle(.roundedBorder)
 
             ScrollView {
