@@ -39,6 +39,17 @@ struct KartaCLI: Sendable {
         let _: [String: String] = try await runJSON(["delete", "--dir", dir, "--json", path])
     }
 
+    func createFolder(dir: String, path: String) async throws {
+        let _: [String: String] = try await runJSON(["folder", "create", "--dir", dir, "--json", path])
+    }
+
+    func deleteFolder(dir: String, path: String, force: Bool) async throws {
+        var args = ["folder", "delete", "--dir", dir, "--json"]
+        if force { args.append("--force") }
+        args.append(path)
+        let _: [String: String] = try await runJSON(args)
+    }
+
     func initConfig(dir: String) async throws {
         let bin = try resolveBinary()
         _ = try await Task.detached(priority: .userInitiated) {

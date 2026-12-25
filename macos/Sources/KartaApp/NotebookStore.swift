@@ -43,7 +43,10 @@ final class NotebookStore {
     var isLoading = false
     var showNewNoteSheet = false
     var newNoteFolder = ""
+    var showNewFolderSheet = false
+    var newFolderParent = ""
     var pendingDeleteNote: Note?
+    var pendingDeleteFolder: String?
     var typeDefinitions: [TypeDefinition] = []
     var isPreviewMode: Bool {
         didSet { UserDefaults.standard.set(isPreviewMode, forKey: Self.previewModeKey) }
@@ -408,6 +411,54 @@ final class NotebookStore {
                         previewHTML = ""
                     }
                 }
+            }
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func openNewFolderSheet(parent: String = "") {
+        newFolderParent = parent
+        showNewFolderSheet = true
+    }
+
+    func noteCount(inFolder dir: String) -> Int {
+        snapshot.notes.filter {
+            let parent = ($0.path as NSString).deletingLastPathComponent
+            return parent == dir || parent.hasPrefix(dir + "/")
+        }.count
+    }
+
+    func createFolder(name: String, parent: String) async {
+        guard !notebookDir.isEmpty else { return }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { return }
+        let rel = parent.isEmpty ? cleanName : "\(parent)/\(cleanName)"
+        do {
+            try await cli.createFolder(dir: notebookDir, path: rel)
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func deleteFolder(_ relPath: String) async {
+        guard !notebookDir.isEmpty else { return }
+        pendingDeleteFolder = nil
+        do {
+            try await cli.deleteFolder(dir: notebookDir, path: relPath, force: true)
+            let prefix = relPath + "/"
+            backStack.removeAll { $0.hasPrefix(prefix) }
+            forwardStack.removeAll { $0.hasPrefix(prefix) }
+            if let current = selectedPath, current.hasPrefix(prefix) {
+                selectedPath = nil
+                editorText = ""
+                savedText = ""
+                previewHTML = ""
+            }
+            if case .folder(let active) = filter, active == relPath || active.hasPrefix(prefix) {
+                filter = .all
             }
             await refresh()
         } catch {

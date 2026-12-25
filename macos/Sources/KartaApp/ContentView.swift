@@ -58,6 +58,29 @@ struct ContentView: View {
         .sheet(isPresented: $store.showNewNoteSheet) {
             NewNoteSheet(store: store)
         }
+        .sheet(isPresented: $store.showNewFolderSheet) {
+            NewFolderSheet(store: store)
+        }
+        .alert(
+            "¿Eliminar carpeta?",
+            isPresented: Binding(
+                get: { store.pendingDeleteFolder != nil },
+                set: { if !$0 { store.pendingDeleteFolder = nil } }
+            ),
+            presenting: store.pendingDeleteFolder
+        ) { folder in
+            Button("Cancelar", role: .cancel) { store.pendingDeleteFolder = nil }
+            Button("Eliminar", role: .destructive) {
+                Task { await store.deleteFolder(folder) }
+            }
+        } message: { folder in
+            let count = store.noteCount(inFolder: folder)
+            if count > 0 {
+                Text("Se eliminará permanentemente la carpeta \"\(folder)\" y sus \(count) nota\(count == 1 ? "" : "s").")
+            } else {
+                Text("Se eliminará la carpeta \"\(folder)\".")
+            }
+        }
         .alert(
             "¿Eliminar nota?",
             isPresented: Binding(
@@ -90,14 +113,26 @@ struct ContentView: View {
                     .tag(SidebarFilter.tasks)
             }
 
-            if !store.folderTree.isEmpty {
-                Section("Carpetas") {
+            if !store.notebookDir.isEmpty {
+                Section {
                     ForEach(store.folderTree) { node in
                         FolderTreeRow(
                             node: node,
                             store: store,
                             expandedFolders: $expandedFolders
                         )
+                    }
+                } header: {
+                    HStack {
+                        Text("Carpetas")
+                        Spacer()
+                        Button {
+                            store.openNewFolderSheet()
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .buttonStyle(.plain)
+                        .help("Nueva carpeta")
                     }
                 }
             }
@@ -450,6 +485,41 @@ struct ContentView: View {
     }
 }
 
+private struct NewFolderSheet: View {
+    @Bindable var store: NotebookStore
+    @State private var name = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(store.newFolderParent.isEmpty ? "Nueva carpeta" : "Nueva subcarpeta en \(store.newFolderParent)")
+                .font(.headline)
+
+            TextField("Nombre de la carpeta", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { submit() }
+
+            HStack {
+                Spacer()
+                Button("Cancelar") { store.showNewFolderSheet = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Crear") { submit() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 340)
+    }
+
+    private func submit() {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let parent = store.newFolderParent
+        store.showNewFolderSheet = false
+        Task { await store.createFolder(name: clean, parent: parent) }
+    }
+}
+
 private struct NewNoteSheet: View {
     @Bindable var store: NotebookStore
     @State private var selectedType: String = ""
@@ -648,8 +718,15 @@ private struct FolderTreeRow: View {
                 Button("Nueva nota aquí") {
                     store.openNewNoteSheet(inFolder: node.path)
                 }
+                Button("Nueva subcarpeta…") {
+                    store.openNewFolderSheet(parent: node.path)
+                }
                 Button("Cambiar ícono…") {
                     showIconPicker = true
+                }
+                Divider()
+                Button("Eliminar carpeta…", role: .destructive) {
+                    store.pendingDeleteFolder = node.path
                 }
             }
             .popover(isPresented: $showIconPicker, arrowEdge: .trailing) {
