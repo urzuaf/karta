@@ -32,6 +32,7 @@ Commands:
   new        Create a new note (--type, --tag, --folder)
   move       Move a note to another folder (<src> <dest-dir>)
   delete     Delete a note (<path>)
+  folder     Manage folders ('folder create <path>', 'folder delete [--force] <path>')
   daily      Create or open today's daily note
   types      List configured note types and templates
   type       Manage note types ('type save' from stdin, 'type delete <name>')
@@ -76,6 +77,8 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) erro
 		return cmdMove(args[1:], stdout, stderr)
 	case "delete":
 		return cmdDelete(args[1:], stdout, stderr)
+	case "folder":
+		return cmdFolder(args[1:], stdout, stderr)
 	case "daily":
 		return cmdNew(args[1:], stdout, stderr, "daily")
 	case "types":
@@ -350,6 +353,51 @@ func cmdDelete(args []string, stdout, stderr io.Writer) error {
 	}
 	fmt.Fprintln(stdout, deleted)
 	return nil
+}
+
+func cmdFolder(args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("usage: karta folder <create|delete> [flags] <path>")
+	}
+	switch args[0] {
+	case "create":
+		fs, dir, asJSON := newFlagSet("folder create", stderr)
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: karta folder create [flags] <path>")
+		}
+		rel, err := creator.CreateFolder(*dir, fs.Arg(0))
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return writeJSON(stdout, map[string]string{"path": rel})
+		}
+		fmt.Fprintln(stdout, rel)
+		return nil
+	case "delete":
+		fs, dir, asJSON := newFlagSet("folder delete", stderr)
+		force := fs.Bool("force", false, "delete non-empty folder recursively")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: karta folder delete [flags] <path>")
+		}
+		deleted, err := creator.DeleteFolder(*dir, fs.Arg(0), *force)
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return writeJSON(stdout, map[string]string{"deleted": deleted})
+		}
+		fmt.Fprintln(stdout, deleted)
+		return nil
+	default:
+		return fmt.Errorf("unknown folder subcommand %q (use 'create' or 'delete')", args[0])
+	}
 }
 
 func cmdTypes(args []string, stdout, stderr io.Writer) error {

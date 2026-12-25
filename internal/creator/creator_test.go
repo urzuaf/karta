@@ -394,3 +394,29 @@ func TestTypeManagement(t *testing.T) {
 		t.Errorf("expected 0 types after delete, got %+v", listAfter)
 	}
 }
+
+func TestFolders(t *testing.T) {
+	root := t.TempDir()
+
+	created, err := CreateFolder(root, "Proyectos/Sub")
+	if err != nil || created != "Proyectos/Sub" {
+		t.Fatalf("CreateFolder = (%q, %v)", created, err)
+	}
+	if _, err := CreateFolder(root, ".hidden"); err == nil {
+		t.Errorf("expected error for hidden folder")
+	}
+	if _, err := CreateFolder(root, "../outside"); err == nil {
+		t.Errorf("expected error for path traversal")
+	}
+
+	writeFile(t, root, "Proyectos/Sub/a.md", "# A")
+	if _, err := DeleteFolder(root, "Proyectos", false); err == nil {
+		t.Errorf("expected error deleting non-empty folder without force")
+	}
+	if _, err := DeleteFolder(root, "Proyectos", true); err != nil {
+		t.Fatalf("DeleteFolder with force: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "Proyectos")); !os.IsNotExist(err) {
+		t.Errorf("folder still exists after forced delete")
+	}
+}

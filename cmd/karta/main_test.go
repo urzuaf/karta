@@ -240,6 +240,25 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 	})
 
+	t.Run("folder_create_and_delete_json", func(t *testing.T) {
+		repo := t.TempDir()
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"folder", "create", "--dir", repo, "--json", "Work/Sub"}, &out, &errBuf); err != nil {
+			t.Fatalf("folder create: %v", err)
+		}
+		if !strings.Contains(out.String(), `"Work/Sub"`) {
+			t.Errorf("unexpected folder create output: %s", out.String())
+		}
+
+		out.Reset()
+		if err := run([]string{"folder", "delete", "--dir", repo, "--force", "--json", "Work"}, &out, &errBuf); err != nil {
+			t.Fatalf("folder delete: %v", err)
+		}
+		if !strings.Contains(out.String(), `"Work"`) {
+			t.Errorf("unexpected folder delete output: %s", out.String())
+		}
+	})
+
 	t.Run("unknown_command_returns_error", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		if err := run([]string{"nope"}, &out, &errBuf); err == nil {
