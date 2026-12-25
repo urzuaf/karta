@@ -35,6 +35,8 @@ final class NotebookStore {
     var selectedPath: String?
     var selectedTaskID: String?
     var pendingScrollLine: Int?
+    var highlightTaskText: String?
+    var highlightToken: Int = 0
     var editorText: String = ""
     var savedText: String = ""
     var errorMessage: String?
@@ -199,6 +201,7 @@ final class NotebookStore {
 
     func selectNote(path: String, recordHistory: Bool = true) {
         pendingScrollLine = nil
+        highlightTaskText = nil
         if recordHistory, let current = selectedPath, current != path {
             backStack.append(current)
             forwardStack.removeAll()
@@ -232,6 +235,8 @@ final class NotebookStore {
         if selectedPath != task.notePath {
             selectNote(path: task.notePath)
         }
+        highlightTaskText = task.text
+        highlightToken += 1
         pendingScrollLine = task.line
     }
 

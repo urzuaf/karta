@@ -49,6 +49,16 @@ final class EditorBridge {
         tv.scrollRangeToVisible(targetRange)
         tv.setSelectedRange(targetRange)
         tv.window?.makeFirstResponder(tv)
+
+        // Subtle accent-colored pulse on the line, fading out cleanly.
+        if let storage = tv.textStorage, NSMaxRange(targetRange) <= storage.length {
+            let tint = NSColor.controlAccentColor.withAlphaComponent(0.18)
+            storage.addAttribute(.backgroundColor, value: tint, range: targetRange)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) { [weak tv] in
+                guard let storage = tv?.textStorage, NSMaxRange(targetRange) <= storage.length else { return }
+                storage.removeAttribute(.backgroundColor, range: targetRange)
+            }
+        }
     }
 }
 

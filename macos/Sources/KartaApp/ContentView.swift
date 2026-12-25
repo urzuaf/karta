@@ -337,6 +337,8 @@ struct ContentView: View {
                     MarkdownPreview(
                         bodyHTML: store.previewHTML,
                         baseURL: store.selectedNoteDirURL,
+                        highlightTaskText: store.highlightTaskText,
+                        highlightToken: store.highlightToken,
                         onOpenWikilink: { store.openWikilink($0) },
                         onSelectEntity: { store.filter = .entity($0) }
                     )

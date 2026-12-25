@@ -5,6 +5,8 @@ import WebKit
 struct MarkdownPreview: NSViewRepresentable {
     let bodyHTML: String
     let baseURL: URL?
+    let highlightTaskText: String?
+    let highlightToken: Int
     let onOpenWikilink: (String) -> Void
     let onSelectEntity: (String) -> Void
 
@@ -25,12 +27,25 @@ struct MarkdownPreview: NSViewRepresentable {
         context.coordinator.onOpenWikilink = onOpenWikilink
         context.coordinator.onSelectEntity = onSelectEntity
         let fullHTML = Self.wrapHTML(bodyHTML)
-        guard context.coordinator.lastHTML != fullHTML || context.coordinator.lastBaseURL != baseURL else {
-            return
+        let htmlChanged = context.coordinator.lastHTML != fullHTML || context.coordinator.lastBaseURL != baseURL
+        if htmlChanged {
+            context.coordinator.lastHTML = fullHTML
+            context.coordinator.lastBaseURL = baseURL
+            context.coordinator.pendingHighlight = highlightTaskText
+            context.coordinator.lastHighlightToken = highlightToken
+            webView.loadHTMLString(fullHTML, baseURL: baseURL)
+        } else if context.coordinator.lastHighlightToken != highlightToken {
+            context.coordinator.lastHighlightToken = highlightToken
+            if let text = highlightTaskText {
+                Self.runHighlightJS(in: webView, text: text)
+            }
         }
-        context.coordinator.lastHTML = fullHTML
-        context.coordinator.lastBaseURL = baseURL
-        webView.loadHTMLString(fullHTML, baseURL: baseURL)
+    }
+
+    private static func runHighlightJS(in webView: WKWebView, text: String) {
+        guard let encoded = try? JSONEncoder().encode(text),
+              let jsonStr = String(data: encoded, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.kartaHighlightTask && window.kartaHighlightTask(\(jsonStr));")
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
@@ -38,10 +53,19 @@ struct MarkdownPreview: NSViewRepresentable {
         var onSelectEntity: (String) -> Void
         var lastHTML: String = ""
         var lastBaseURL: URL?
+        var lastHighlightToken: Int = 0
+        var pendingHighlight: String?
 
         init(onOpenWikilink: @escaping (String) -> Void, onSelectEntity: @escaping (String) -> Void) {
             self.onOpenWikilink = onOpenWikilink
             self.onSelectEntity = onSelectEntity
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if let text = pendingHighlight {
+                pendingHighlight = nil
+                MarkdownPreview.runHighlightJS(in: webView, text: text)
+            }
         }
 
         func userContentController(
@@ -133,16 +157,25 @@ struct MarkdownPreview: NSViewRepresentable {
             text-decoration: none;
           }
           a[href^="karta://entity/"] {
-            color: #9b59ff;
-            background: rgba(155, 89, 255, 0.13);
+            color: var(--fg);
+            background: rgba(128, 128, 128, 0.15);
             padding: 1px 6px;
             border-radius: 5px;
             font-weight: 500;
             text-decoration: none;
           }
           a[href^="karta://entity/"]:hover {
-            background: rgba(155, 89, 255, 0.22);
+            color: var(--accent);
+            background: rgba(10, 132, 255, 0.14);
             text-decoration: none;
+          }
+          @keyframes kartaPulse {
+            0% { background-color: rgba(10, 132, 255, 0.22); }
+            100% { background-color: transparent; }
+          }
+          .karta-task-flash {
+            border-radius: 5px;
+            animation: kartaPulse 0.9s ease-out;
           }
           code {
             font-family: "SF Mono", ui-monospace, Menlo, monospace;
@@ -220,6 +253,21 @@ struct MarkdownPreview: NSViewRepresentable {
               window.webkit.messageHandlers.kartaLink.postMessage('entity:' + decodeURIComponent(raw));
             }
           });
+          window.kartaHighlightTask = (query) => {
+            if (!query) return;
+            const needle = query.trim().toLowerCase();
+            const items = document.querySelectorAll('li');
+            for (const li of items) {
+              if (!li.querySelector('input[type="checkbox"]')) continue;
+              if (li.textContent.trim().toLowerCase().includes(needle)) {
+                li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                li.classList.remove('karta-task-flash');
+                void li.offsetWidth;
+                li.classList.add('karta-task-flash');
+                break;
+              }
+            }
+          };
         </script>
         </body>
         </html>
