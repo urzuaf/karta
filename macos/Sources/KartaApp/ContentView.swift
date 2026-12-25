@@ -3,7 +3,6 @@ import SwiftUI
 struct ContentView: View {
     @Bindable var store: NotebookStore
     @Namespace private var selectionNS
-    @State private var expandedFolders: Set<String> = []
     @State private var showTagsPopover = false
     @State private var showEntitiesPopover = false
     @State private var wikilinkContext: WikilinkContext?
@@ -122,8 +121,7 @@ struct ContentView: View {
                     ForEach(store.folderTree) { node in
                         FolderTreeRow(
                             node: node,
-                            store: store,
-                            expandedFolders: $expandedFolders
+                            store: store
                         )
                     }
                 } header: {
@@ -229,7 +227,7 @@ struct ContentView: View {
                                     .contentShape(Rectangle())
                                     .onTapGesture {
                                         withAnimation(.spring(response: 0.26, dampingFraction: 0.85)) {
-                                            store.selectNote(path: note.path)
+                                            store.selectNote(path: note.path, syncFolder: false)
                                         }
                                     }
                                     .draggable(note.path)
@@ -794,7 +792,6 @@ private struct SidebarVibrancy: NSViewRepresentable {
 private struct FolderTreeRow: View {
     let node: FolderNode
     @Bindable var store: NotebookStore
-    @Binding var expandedFolders: Set<String>
     var level: Int = 0
     @State private var showIconPicker = false
 
@@ -803,7 +800,7 @@ private struct FolderTreeRow: View {
     private var iconName: String { store.folderIcons.icon(for: node.path, in: store.notebookDir) }
 
     private var isExpanded: Bool {
-        expandedFolders.contains(node.path)
+        store.expandedFolders.contains(node.path)
     }
 
     private var hasSelectedDescendant: Bool {
@@ -821,7 +818,6 @@ private struct FolderTreeRow: View {
                 FolderTreeRow(
                     node: child,
                     store: store,
-                    expandedFolders: $expandedFolders,
                     level: level + 1
                 )
             }
@@ -886,33 +882,26 @@ private struct FolderTreeRow: View {
     }
 
     private func toggleExpanded() {
-        if expandedFolders.contains(node.path) {
+        if store.expandedFolders.contains(node.path) {
             if !hasSelectedDescendant {
-                expandedFolders.remove(node.path)
+                store.expandedFolders.remove(node.path)
             }
         } else {
-            expandedFolders.insert(node.path)
+            store.expandedFolders.insert(node.path)
         }
     }
 
     private func handleTap() {
         let wasSelected = store.filter == .folder(node.path)
         store.filter = .folder(node.path)
-        expandAncestors(of: node.path)
+        let parent = (node.path as NSString).deletingLastPathComponent
+        store.expandAncestors(of: parent)
         if hasChildren {
-            if !expandedFolders.contains(node.path) {
-                expandedFolders.insert(node.path)
+            if !store.expandedFolders.contains(node.path) {
+                store.expandedFolders.insert(node.path)
             } else if wasSelected && !hasSelectedDescendant {
-                expandedFolders.remove(node.path)
+                store.expandedFolders.remove(node.path)
             }
-        }
-    }
-
-    private func expandAncestors(of path: String) {
-        var current = (path as NSString).deletingLastPathComponent
-        while !current.isEmpty && current != "." {
-            expandedFolders.insert(current)
-            current = (current as NSString).deletingLastPathComponent
         }
     }
 }

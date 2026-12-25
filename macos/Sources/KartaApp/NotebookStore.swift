@@ -37,6 +37,7 @@ final class NotebookStore {
     var snapshot: Snapshot = .empty
     var folderTree: [FolderNode] = []
     var filter: SidebarFilter = .all
+    var expandedFolders: Set<String> = []
     var searchQuery: String = ""
     var searchResults: [SearchMatch] = []
     var isSearchPresented = false
@@ -185,6 +186,9 @@ final class NotebookStore {
         guard let diskText = try? String(contentsOf: url, encoding: .utf8), diskText != savedText else { return }
         editorText = diskText
         savedText = diskText
+        if isPreviewMode {
+            Task { await updatePreview() }
+        }
     }
 
     func refresh() async {
@@ -200,7 +204,7 @@ final class NotebookStore {
             }
             snapshot = next
             if selectedPath == nil, let first = snapshot.notes.first {
-                selectNote(path: first.path)
+                selectNote(path: first.path, syncFolder: false)
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -220,9 +224,12 @@ final class NotebookStore {
         }
     }
 
-    func selectNote(path: String, recordHistory: Bool = true) {
+    func selectNote(path: String, recordHistory: Bool = true, syncFolder: Bool = true) {
         pendingScrollLine = nil
         highlightTaskText = nil
+        if syncFolder {
+            syncSidebar(toNotePath: path)
+        }
         if recordHistory, let current = selectedPath, current != path {
             backStack.append(current)
             forwardStack.removeAll()
@@ -251,10 +258,28 @@ final class NotebookStore {
         }
     }
 
+    func expandAncestors(of folderPath: String) {
+        var current = folderPath
+        while !current.isEmpty && current != "." {
+            expandedFolders.insert(current)
+            current = (current as NSString).deletingLastPathComponent
+        }
+    }
+
+    private func syncSidebar(toNotePath path: String) {
+        let folder = (path as NSString).deletingLastPathComponent
+        if folder.isEmpty || folder == "." {
+            filter = .all
+        } else {
+            filter = .folder(folder)
+            expandAncestors(of: folder)
+        }
+    }
+
     func openTask(_ task: TaskItem) {
         selectedTaskID = task.id
         if selectedPath != task.notePath {
-            selectNote(path: task.notePath)
+            selectNote(path: task.notePath, syncFolder: filter != .tasks)
         }
         highlightTaskText = task.text
         highlightToken += 1
