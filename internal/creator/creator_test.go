@@ -99,11 +99,20 @@ func TestCreate(t *testing.T) {
 		return cfg
 	}
 
-	t.Run("fails_when_no_types_configured", func(t *testing.T) {
+	t.Run("plain_note_works_without_config_and_unknown_type_fails", func(t *testing.T) {
 		root := t.TempDir()
 		cfg, _ := LoadConfig(root)
-		if _, err := Create(root, cfg, CreateOptions{Type: "note", Title: "Hola", Date: day}); err == nil {
-			t.Fatalf("expected error when no types are configured")
+
+		res, err := Create(root, cfg, CreateOptions{Title: "Nota Libre", Date: day})
+		if err != nil {
+			t.Fatalf("Create plain note without config: %v", err)
+		}
+		if res.Path != "2026-12-23-nota-libre.md" {
+			t.Errorf("Path = %q, want 2026-12-23-nota-libre.md", res.Path)
+		}
+
+		if _, err := Create(root, cfg, CreateOptions{Type: "inexistente", Title: "Hola", Date: day}); err == nil {
+			t.Fatalf("expected error for unknown type when config is empty")
 		}
 	})
 

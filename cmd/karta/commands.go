@@ -279,7 +279,7 @@ func cmdNew(args []string, stdout, stderr io.Writer, forcedType string) error {
 		name = forcedType
 	}
 	fs, dir, asJSON := newFlagSet(name, stderr)
-	typeFlag := fs.String("type", "note", "note type from config")
+	typeFlag := fs.String("type", "", "note type from config (empty for plain note)")
 	tagFlag := fs.String("tag", "", "extra comma-separated tags")
 	folderFlag := fs.String("folder", "", "override destination subfolder")
 	if err := fs.Parse(args); err != nil {
@@ -438,13 +438,14 @@ func cmdRender(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 }
 
 type snapshotPayload struct {
-	Notes     []notes.Note        `json:"notes"`
-	Dirs      []string            `json:"dirs"`
-	Tags      []string            `json:"tags"`
-	Entities  []string            `json:"entities"`
-	Tasks     []index.TaskItem    `json:"tasks"`
-	Backlinks map[string][]string `json:"backlinks"`
-	Types     []string            `json:"types"`
+	Notes        []notes.Note        `json:"notes"`
+	Dirs         []string            `json:"dirs"`
+	Tags         []string            `json:"tags"`
+	Entities     []string            `json:"entities"`
+	Tasks        []index.TaskItem    `json:"tasks"`
+	Backlinks    map[string][]string `json:"backlinks"`
+	Types        []string            `json:"types"`
+	InheritTypes []string            `json:"inherit_types"`
 }
 
 func cmdSnapshot(args []string, stdout, stderr io.Writer) error {
@@ -463,19 +464,25 @@ func cmdSnapshot(args []string, stdout, stderr io.Writer) error {
 	}
 
 	types := make([]string, 0, len(cfg.Types))
-	for name := range cfg.Types {
+	inheritTypes := make([]string, 0)
+	for name, nt := range cfg.Types {
 		types = append(types, name)
+		if nt.InheritLast {
+			inheritTypes = append(inheritTypes, name)
+		}
 	}
 	slices.Sort(types)
+	slices.Sort(inheritTypes)
 
 	return writeJSON(stdout, snapshotPayload{
-		Notes:     nonNil(idx.Notes),
-		Dirs:      nonNil(idx.Dirs),
-		Tags:      nonNil(idx.Tags()),
-		Entities:  nonNil(idx.Entities()),
-		Tasks:     nonNil(idx.PendingTasks(inheritLastDirs(cfg)...)),
-		Backlinks: idx.BacklinkPaths(),
-		Types:     types,
+		Notes:        nonNil(idx.Notes),
+		Dirs:         nonNil(idx.Dirs),
+		Tags:         nonNil(idx.Tags()),
+		Entities:     nonNil(idx.Entities()),
+		Tasks:        nonNil(idx.PendingTasks(inheritLastDirs(cfg)...)),
+		Backlinks:    idx.BacklinkPaths(),
+		Types:        types,
+		InheritTypes: inheritTypes,
 	})
 }
 
