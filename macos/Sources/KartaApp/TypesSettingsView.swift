@@ -124,9 +124,11 @@ private struct TypesSettingsView: View {
                     }
 
                     Toggle(store.t(.inheritLastToggle), isOn: $inheritLast)
-                    Text(store.t(.inheritLastHelp))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    if inheritLast {
+                        Text(store.t(.inheritLastHelp))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
 
                     Text(store.t(.templateLabel))
                         .font(.caption)
