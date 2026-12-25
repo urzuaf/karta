@@ -160,9 +160,8 @@ struct MarkdownPreview: NSViewRepresentable {
           }
           body > :first-child { margin-top: 0; }
           h1, h2, h3, h4 { line-height: 1.3; margin-top: 1.4em; margin-bottom: 0.5em; }
-          h1, h2 { font-family: ui-serif, "New York", Georgia, serif; letter-spacing: -0.015em; }
-          h1 { font-size: 1.85em; border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
-          h2 { font-size: 1.4em; }
+          h1 { font-family: ui-serif, "New York", Georgia, serif; letter-spacing: -0.015em; font-size: 1.85em; border-bottom: 1px solid var(--border); padding-bottom: 0.25em; }
+          h2 { font-size: 1.35em; }
           a { color: var(--accent); text-decoration: none; }
           a:hover { text-decoration: underline; }
           a[href^="karta://note/"] {
