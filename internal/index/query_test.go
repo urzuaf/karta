@@ -90,6 +90,15 @@ func TestQueries(t *testing.T) {
 			{NotePath: "daily/2026-12-23.md", NoteTitle: "Daily 23", Text: "Revisar PR", Done: false, Line: 7},
 			{NotePath: "notes/arch.md", NoteTitle: "Arquitectura", Text: "Documentar ADR", Done: false, Line: 7},
 		}
+		slices.SortFunc(got, func(a, b TaskItem) int {
+			if a.NotePath < b.NotePath {
+				return -1
+			}
+			if a.NotePath > b.NotePath {
+				return 1
+			}
+			return 0
+		})
 		if !slices.Equal(got, want) {
 			t.Errorf("PendingTasks() = %+v, want %+v", got, want)
 		}
@@ -137,6 +146,15 @@ func TestQueries(t *testing.T) {
 			{NotePath: "daily/2026-12-15.md", NoteTitle: "2026-12-15", Text: "Arrastrada", Done: false, Line: 1},
 			{NotePath: "notes/proj.md", NoteTitle: "proj", Text: "Tarea en nota", Done: false, Line: 1},
 		}
+		slices.SortFunc(gotLatest, func(a, b TaskItem) int {
+			if a.NotePath < b.NotePath {
+				return -1
+			}
+			if a.NotePath > b.NotePath {
+				return 1
+			}
+			return 0
+		})
 		if !slices.Equal(gotLatest, wantLatest) {
 			t.Errorf("PendingTasks(daily) = %+v, want %+v", gotLatest, wantLatest)
 		}

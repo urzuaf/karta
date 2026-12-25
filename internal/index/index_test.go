@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 func writeNote(t *testing.T, root, rel, content string) {
@@ -54,6 +55,7 @@ func TestBuild(t *testing.T) {
 		for _, n := range idx.Notes {
 			got = append(got, n.Path)
 		}
+		slices.Sort(got)
 		want := []string{"daily/2026-12-23.md", "notes/sub/arch.md"}
 		if !slices.Equal(got, want) {
 			t.Errorf("Paths = %v, want %v", got, want)
@@ -77,6 +79,7 @@ func TestBuild(t *testing.T) {
 			for _, n := range bls {
 				got = append(got, n.Path)
 			}
+			slices.Sort(got)
 			want := []string{"daily/2026-12-23.md", "notes/plan.md"}
 			if !slices.Equal(got, want) {
 				t.Errorf("Backlinks(%q) = %v, want %v", query, got, want)
@@ -106,6 +109,28 @@ func TestBuild(t *testing.T) {
 		bls := idx.Backlinks("target")
 		if len(bls) != 1 || bls[0].Path != "notes/broken.md" {
 			t.Errorf("Backlinks(target) = %+v, want notes/broken.md", bls)
+		}
+	})
+
+	t.Run("sorts_notes_newest_first_by_date_and_modtime", func(t *testing.T) {
+		root := t.TempDir()
+		writeNote(t, root, "daily/2026-12-18.md", "---\ndate: 2026-12-18\n---\n")
+		writeNote(t, root, "daily/2026-12-24.md", "---\ndate: 2026-12-24\n---\n")
+		writeNote(t, root, "notes/old-plain.md", "# Old plain")
+		oldTime := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+		_ = os.Chtimes(filepath.Join(root, "notes", "old-plain.md"), oldTime, oldTime)
+
+		idx, err := Build(root)
+		if err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+		var got []string
+		for _, n := range idx.Notes {
+			got = append(got, n.Path)
+		}
+		want := []string{"daily/2026-12-24.md", "daily/2026-12-18.md", "notes/old-plain.md"}
+		if !slices.Equal(got, want) {
+			t.Errorf("sorted Paths = %v, want %v", got, want)
 		}
 	})
 }
