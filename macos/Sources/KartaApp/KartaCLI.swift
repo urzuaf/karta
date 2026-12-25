@@ -99,7 +99,12 @@ struct KartaCLI: Sendable {
         let fm = FileManager.default
         let env = ProcessInfo.processInfo.environment
         let home = fm.homeDirectoryForCurrentUser.path
+        let bundled = Bundle.main.executableURL?
+            .deletingLastPathComponent()
+            .appendingPathComponent("karta-cli")
+            .path
         let candidates = [
+            bundled,
             env["KARTA_BIN"],
             "\(home)/go/bin/karta",
             "/opt/homebrew/bin/karta",

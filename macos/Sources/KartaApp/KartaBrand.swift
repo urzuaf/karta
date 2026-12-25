@@ -23,6 +23,17 @@ enum KartaBrand {
         renderer.scale = 1
         return renderer.nsImage ?? NSImage(size: NSSize(width: size, height: size))
     }
+
+    @MainActor
+    static func exportAppIconPNG(to path: String, size: CGFloat = 1024) throws {
+        let renderer = ImageRenderer(content: KartaAppIconView(size: size))
+        renderer.scale = 1
+        guard let cgImage = renderer.cgImage,
+              let data = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]) else {
+            throw NSError(domain: "KartaBrand", code: 1)
+        }
+        try data.write(to: URL(fileURLWithPath: path))
+    }
 }
 
 /// Raven perched on stacked books (512x512 coordinate space), rendered in `color` with transparent cutouts.

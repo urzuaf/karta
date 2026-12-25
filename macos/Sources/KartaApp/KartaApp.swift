@@ -6,6 +6,18 @@ struct KartaApp: App {
     @State private var store = NotebookStore()
 
     init() {
+        let args = CommandLine.arguments
+        if let idx = args.firstIndex(of: "--export-icon"), idx + 1 < args.count {
+            _ = NSApplication.shared
+            do {
+                try KartaBrand.exportAppIconPNG(to: args[idx + 1])
+                exit(0)
+            } catch {
+                fputs("Failed to export icon: \(error)\n", stderr)
+                exit(1)
+            }
+        }
+
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.applicationIconImage = KartaBrand.makeAppIcon()
         NSApplication.shared.activate(ignoringOtherApps: true)

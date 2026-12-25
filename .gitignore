@@ -3,3 +3,4 @@ AGENTS.md
 IDEA.md
 macos/.build/
 macos/.swiftpm/
+macos/dist/
