@@ -38,6 +38,7 @@ Commands:
   type       Manage note types ('type save' from stdin, 'type delete <name>')
   render     Render Markdown (file or stdin) to GFM HTML
   snapshot   Output full notebook state as JSON
+  help       Show help for a command ('karta help <cmd>' or 'karta help --agent')
 
 Common flags:
   --dir <path>  Notebook directory (default: $KARTA_DIR or ".")
@@ -49,9 +50,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 }
 
 func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprint(stdout, usageText)
 		return nil
+	}
+	if args[0] == "help" {
+		return cmdHelp(args[1:], stdout)
 	}
 
 	switch args[0] {

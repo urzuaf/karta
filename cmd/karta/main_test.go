@@ -259,6 +259,28 @@ func TestCLI_JSONContract(t *testing.T) {
 		}
 	})
 
+	t.Run("help_agent_and_subcommand_docs", func(t *testing.T) {
+		var out, errBuf bytes.Buffer
+		if err := run([]string{"help", "--agent"}, &out, &errBuf); err != nil {
+			t.Fatalf("help --agent: %v", err)
+		}
+		if !strings.Contains(out.String(), "Karta CLI — Agent Reference") || !strings.Contains(out.String(), "karta snapshot") {
+			t.Errorf("unexpected agent guide: %s", out.String())
+		}
+
+		out.Reset()
+		if err := run([]string{"help", "new"}, &out, &errBuf); err != nil {
+			t.Fatalf("help new: %v", err)
+		}
+		if !strings.Contains(out.String(), "karta new") || !strings.Contains(out.String(), `"full_path"`) {
+			t.Errorf("unexpected help new output: %s", out.String())
+		}
+
+		if err := run([]string{"help", "nope"}, &out, &errBuf); err == nil {
+			t.Errorf("expected error for unknown help topic")
+		}
+	})
+
 	t.Run("unknown_command_returns_error", func(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		if err := run([]string{"nope"}, &out, &errBuf); err == nil {
