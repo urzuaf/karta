@@ -60,3 +60,23 @@ karta help               # list all commands
 karta help <command>     # detailed flags and examples for a command
 karta help --agent       # complete compact reference (ideal for AI agents)
 ```
+
+## Agent Skill
+
+This repository includes a base agent skill at [`.agents/skills/karta/SKILL.md`](.agents/skills/karta/SKILL.md) so AI agents know how to operate your notebook without running `karta help --agent` in every conversation.
+
+To install it globally, copy the `karta` skill folder to your agent's global skills directory:
+
+- **Antigravity / Gemini:**
+  ```sh
+  mkdir -p ~/.gemini/config/skills/karta
+  cp .agents/skills/karta/SKILL.md ~/.gemini/config/skills/karta/SKILL.md
+  ```
+- **Claude Code:**
+  ```sh
+  mkdir -p ~/.claude/skills/karta
+  cp .agents/skills/karta/SKILL.md ~/.claude/skills/karta/SKILL.md
+  ```
+- **Other agents:** follow the global or workspace skills location defined in your preferred agent's documentation.
+
+After copying, edit `SKILL.md` to set `<NOTEBOOK_DIR>` to your notebook path and optionally add your own writing or organization guidelines.
